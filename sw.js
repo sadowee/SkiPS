@@ -1,10 +1,10 @@
 // Answers from the cache. A new version installs whole and takes over only once every tab of the old one is closed,
 // so one page never mixes old and new files. Bump CACHE whenever any listed file changes.
-const CACHE = 'skips-2'
+const CACHE = 'skips-3'
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'map.js', 'position.js', 'trip.js', 'route.js',
   'data.json', 'basemap.geojson', 'icons.svg', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
-  'fonts/mona-sans-latin-wdth-normal.woff2', 'fonts/mona-sans-latin-ext-wdth-normal.woff2',
+  'fonts/signika-latin.woff2', 'fonts/signika-latin-ext.woff2', 'fonts/signika-negative-latin.woff2', 'fonts/signika-negative-latin-ext.woff2',
   'maplibre/maplibre-gl.mjs', 'maplibre/maplibre-gl-worker.mjs', 'maplibre/maplibre-gl.css',
   'terrain/10/545/361.png', 'terrain/10/545/362.png', 'terrain/10/546/361.png', 'terrain/10/546/362.png', 'terrain/11/1091/723.png',
   'terrain/11/1091/724.png', 'terrain/11/1092/723.png', 'terrain/11/1092/724.png', 'terrain/12/2182/1446.png', 'terrain/12/2182/1447.png',
