@@ -1,4 +1,5 @@
-"""Draws the real area as SVG for the mock-ups: flat() looks down, tilt() is the navigation camera."""
+"""Draws the real area as SVG for the mock-ups: flat() looks down, tilt() is the navigation camera.
+Needs the app data of commit 674cdfe, from before the map grew: git archive 674cdfe app | tar -x -C <folder>, with design/ copied next to it."""
 import base64, html, io, json, math
 import numpy as np
 from PIL import Image

@@ -35,13 +35,14 @@ export function createStatus(data)  // {value: result | null, load(): Promise<bo
 ```
 `load()` asks for `fields=Id,IsOpen,Active&pagesize=2000` (8 KB), times out after 10 s, never throws, rejects implausible answers (fewer than 500 records), and keeps the last good answer in localStorage. The stored answer is `value` at start-up, whatever its age: the screens always say when it was checked. Sends nothing about the user.
 
-`map.js`: `createMap(element, data, {dark, valley})`; `home(valley)`; `setClosed(Set)`: closed lifts and pistes are drawn faint and dashed and their signs get a white cross, in both themes; `onPick` also gives a valley (from its label at low zoom).
+`map.js`: `createMap(element, data, {dark, valley})`; `home(valley)`; `setClosed(Set)`: closed pistes are drawn thin, grey and dashed, and signs of closed lifts and pistes lose their colour and are struck through, in both themes; `onPick` also gives a valley (from its label at low zoom).
 
 `offline.js`: `savedValleys()`, `saveValley(valley, onProgress)`, `removeValley(valley)`, `saveCells(cells)`. Cache name `skips-map-1`, separate from the core cache. `sw.js` answers map cells cache first and keeps what it fetches.
 
 ## What the skier sees
+Drawn in `design/all-valleys/` (canvas page "All valleys"). Nothing here is built before the user approves it.
 - The valley button at the top of the explore map: "Alta Badia", under it "43 of 47 lifts open". It opens **Valleys**: all 12 with lifts and pistes open, saved or "Save for offline", and "Checked today 14:05 · Dolomiti Superski".
 - The chosen valley is remembered and saves itself for offline use. Starting a trip saves the cells along the route.
 - Search covers all valleys, nearest or chosen valley first; a closed result says "Closed".
-- Routes avoid what is closed. "Avoid closed lifts and pistes" sits under "Avoid black runs", on by default, shown once a status is known. If only a closed lift stands in the way, the app says so.
+- Routes avoid what is closed. "Avoid what is closed" sits under "Avoid black runs", on by default, shown once a status is known. If only a closed lift stands in the way, the app says so.
 - Status older than today is shown as old. Without any status the app works as before and says nothing about closures.
