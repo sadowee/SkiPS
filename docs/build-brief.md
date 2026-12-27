@@ -2,7 +2,16 @@
 
 A static, installable phone web app for skiing in Alta Badia. Search a piste, lift, village or hut, see the route, press Start, and follow an arrow that moves with you and turns when you turn. It works offline after the first load. The user called version 1 ugly and cheap: polish matters as much as function.
 
-**Design to match:** open `design/look/{Main,Search,Route,Navigate}.html` in a browser, and read `design/make.py` for exact colours, widths, sizes and icons. The maps in the mock-ups are drawings; the real one is MapLibre.
+**The design is code.** Run `python3 design/build.py`, then open `design/look/index.html` (five screens). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
+
+What makes it SkiPS, so never water it down:
+- Shape carries meaning. A circle is only ever a piste sign with its number; lifts are navy rounded squares, huts timber, walking grey.
+- The navigation card takes the colour of what comes next: blue, red or black piste, navy for a lift.
+- Every route shows its climbs and descents, coloured by leg, and navigation moves the blue dot along it.
+- Steps are one continuous line in the colours you will ski.
+- Blue `#1357F5` means you and your route. Red is a piste or the destination, never a button.
+- Mona Sans only: wide and heavy for big numbers, slightly narrow for distances and map labels. No tabular figures (their zeros are slashed).
+- No grey icon circles, no floating pills, no hairline between list rows.
 
 ## Rules for everyone
 - Plain ES modules, no build step, no frameworks, no new dependencies, nothing loaded from another host.
