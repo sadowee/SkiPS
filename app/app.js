@@ -23,7 +23,7 @@ function icon(name) {
 // Only touch text that changes, so screen readers don't repeat it on every GPS reading.
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text }
 const cap = s => s[0].toUpperCase() + s.slice(1)
-const dist = m => m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`
+const dist = m => m < 995 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`
 const clock = sec => new Date(Date.now() + sec * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const mins = sec => Math.max(1, Math.round(sec / 60))
 const duration = sec => mins(sec) < 60 ? [mins(sec), 'min'] : [mins(sec) / 60 | 0, 'h', mins(sec) % 60, 'min']
@@ -149,14 +149,20 @@ function setPadding(p) {
 
 function padding() {
   const wide = innerWidth >= 760, left = wide ? 428 : 0
-  const bottom = el => el.offsetTop + el.offsetHeight
-  const top = bottom(document.querySelector('.ends'))
-  $('route').style.setProperty('--sheet-top', `${top + 10}px`)
-  if (shown === 'explore') setPadding({ top: wide ? 0 : bottom(document.querySelector('.finder')), bottom: 30, left: 0 })
-  if (shown === 'route') setPadding({ top: wide ? 20 : top + 10, bottom: wide ? 20 : $('sheet').classList.contains('short') ? $('sheet').offsetHeight : Math.min(458, innerHeight * .6), left })
+  const ends = document.querySelector('.ends').offsetHeight
+  $('route').style.setProperty('--sheet-top', `${ends + 10}px`)
+  if (shown === 'explore') setPadding({ top: 0, bottom: wide ? 0 : $('dock').offsetHeight, left })
+  if (shown === 'route') {
+    // The sheet's resting height, worked out rather than measured while it may still be moving.
+    const peek = $('sheet').classList.contains('short') ? $('sheet').offsetHeight : Math.min(476, innerHeight * (innerHeight <= 700 ? .64 : .6))
+    setPadding({ top: wide ? 0 : ends, bottom: wide ? 0 : peek, left })
+  }
   if (shown === 'nav') {
-    $('nav').style.setProperty('--below', `${bottom($('next')) + 10}px`)
-    setPadding({ top: wide ? 0 : bottom($('next')), bottom: $('dash').offsetHeight || 150, left })
+    const card = $('next').offsetHeight
+    // Below the Then tab that hangs from the card.
+    $('nav').style.setProperty('--below', `${card + ($('then').hidden ? 0 : 46) + 8}px`)
+    if (nav.done) setPadding({ top: 0, bottom: wide ? 0 : $('arrived').offsetHeight, left })
+    else setPadding({ top: wide ? 0 : card, bottom: wide ? 0 : $('dash').offsetHeight, left })
   }
 }
 
@@ -262,7 +268,9 @@ function plan() {
     number($('mins'), duration(route.sec))
     $('arrive').textContent = `Arrive ${clock(route.sec)}`
     $('far').textContent = `${dist(route.metres)}, ${lifts} ${lifts === 1 ? 'lift' : 'lifts'}`
-    $('climb').replaceChildren(profile(route, 354, 74))
+    $('chain').replaceChildren(...chain(route))
+    $('chain').scrollLeft = 0
+    $('climb').replaceChildren(profile(route, 104))
     $('legs').replaceChildren(...legs(route))
     $('legs').scrollTop = 0
   }
@@ -290,28 +298,51 @@ function legs(r, at = -1) {
   })
 }
 
-// Climbs and descents of the whole route, coloured by leg (ported from design/maps.py). No names go in here.
-function profile(r, w, h, at) {
-  const L = r.line, top = Math.max(...L.map(p => p[2])), low = Math.min(...L.map(p => p[2]))
-  const X = m => 3 + m / (r.metres || 1) * (w - 6), Y = e => 5 + (top - e) / (top - low || 1) * (h - 10)
-  const xy = p => `${X(p[3]).toFixed(1)} ${Y(p[2]).toFixed(1)}`
+// The signs to follow, in order.
+function chain(r) {
+  return r.steps.map(s => {
+    const mark = s.type === 'walk' ? el('span', 'tile quiet', icon('walk')) : badge(s)
+    mark.setAttribute('aria-hidden', 'true')
+    return el('li', '', mark, el('span', 'sr', s.type === 'walk' ? 'Walk' : s.type === 'lift' ? liftName(s) : `${pisteName(s)}, ${LEVEL[CLS[s.level]]}`))
+  })
+}
+
+function pointAt(L, m) {
+  const i = Math.max(1, L.findIndex(p => p[3] >= m)), a = L[i - 1], b = L[i] ?? a, k = Math.min(1, Math.max(0, (m - a[3]) / (b[3] - a[3] || 1)))
+  return [...[0, 1, 2].map(j => a[j] + (b[j] - a[j]) * k), a[3] + (b[3] - a[3]) * k]
+}
+
+// Panels are as wide as the screen, up to the desktop column, so the chart's text keeps its real size.
+const chartWidth = () => (innerWidth >= 760 ? 400 : innerWidth) - 32
+const metresHigh = e => `${Math.round(e).toLocaleString('en-GB')} m`
+
+// Climbs and descents of the whole route, coloured by leg (ported from design/wayfinder/maps.py). No names go in here.
+function profile(r, h, { at, marks = true } = {}) {
+  const L = r.line, w = chartWidth(), highest = L.reduce((a, b) => b[2] > a[2] ? b : a), top = highest[2], low = Math.min(...L.map(p => p[2]))
+  const t0 = marks ? 22 : 9, X = m => 3 + m / (r.metres || 1) * (w - 6), Y = e => t0 + (top - e) / (top - low || 1) * (h - t0 - (marks ? 22 : 5))
+  const line = (a, b) => 'M' + L.filter(p => p[3] >= a - 1 && p[3] <= b + 1).map(p => `${X(p[3]).toFixed(1)} ${Y(p[2]).toFixed(1)}`).join('L')
   const J = 'fill="none" stroke-linejoin="round" stroke-linecap="round"'
-  let o = `<path d="M3 ${h}L${L.map(xy).join('L')}L${w - 3} ${h}Z" class="ground"/>`
+  let o = ''
   for (const s of r.steps) {
-    const d = 'M' + L.filter(p => p[3] >= s.from - 1 && p[3] <= s.to + 1).map(xy).join('L')
+    const d = line(s.from, s.to)
     const cls = s.type === 'piste' ? CLS[s.level] : s.type === 'lift' ? 'cable' : 'walk'
-    const dash = s.type === 'walk' ? ' stroke-dasharray=".1 7"' : s.type === 'lift' ? ' stroke-dasharray="7 6"' : ''
-    if (cls === 'advanced') o += `<path ${J} class="rim" stroke-width="7.5" d="${d}"/>`
-    o += `<path ${J} class="${cls}" stroke-width="4.5"${dash} d="${d}"/>`
+    const dash = s.type === 'walk' ? ' stroke-dasharray=".1 7"' : s.type === 'lift' ? ' stroke-dasharray="7 7"' : ''
+    if (cls === 'advanced') o += `<path ${J} class="rim" stroke-width="8" d="${d}"/>`
+    o += `<path ${J} class="${cls}" stroke-width="5"${dash} d="${d}"/>`
   }
-  if (at !== undefined) o += `<rect height="${h}" class="past"/><circle r="8" class="you" stroke-width="3"/>`
+  if (marks) {
+    const label = (p, dy, anchor) => `<text x="${Math.min(w, Math.max(0, X(p[3]))).toFixed(0)}" y="${(Y(p[2]) + dy).toFixed(0)}" text-anchor="${anchor}">${metresHigh(p[2])}</text>`
+    o += label(L[0], 21, 'start') + label(highest, -10, X(highest[3]) > w - 40 ? 'end' : X(highest[3]) < 40 ? 'start' : 'middle')
+    if (r.metres - highest[3] > 200) o += label(L.at(-1), 21, 'end')
+  }
+  if (at !== undefined) o += `<path ${J} class="veil" stroke-width="8"/><path ${J} class="past" stroke-width="4"/><circle r="7.5" class="you" stroke-width="3"/>`
   const t = document.createElement('template')
   t.innerHTML = `<svg class="profile" role="img" aria-label="Climbs and descents along the way" viewBox="0 0 ${w} ${h}">${o}</svg>`
-  const node = t.content.firstChild, past = node.querySelector('.past'), dot = node.querySelector('.you')
+  const node = t.content.firstChild
   node.move = m => {
-    const i = Math.max(1, L.findIndex(p => p[3] >= m)), a = L[i - 1], b = L[i] ?? a, k = Math.min(1, Math.max(0, (m - a[3]) / (b[3] - a[3] || 1)))
-    past.setAttribute('width', X(m).toFixed(1))
-    dot.setAttribute('cx', X(m).toFixed(1)); dot.setAttribute('cy', Y(a[2] + (b[2] - a[2]) * k).toFixed(1))
+    for (const p of node.querySelectorAll('.veil, .past')) p.setAttribute('d', line(0, m))
+    const p = pointAt(L, m), dot = node.querySelector('.you')
+    dot.setAttribute('cx', X(m).toFixed(1)); dot.setAttribute('cy', Y(p[2]).toFixed(1))
   }
   if (at !== undefined) node.move(at)
   return node
@@ -393,13 +424,12 @@ function start() {
   if (!preview && me) { plan(); if (!route?.steps.length) return }
   compass = null
   position.startCompass()
-  nav = { preview, problem: '', rerouted: 0, heading: null, fix: null, panned: false, done: false, key: '' }
+  nav = { preview, problem: '', rerouted: 0, heading: null, fix: null, panned: false, done: false, key: '', on: null, upto: 0, trail: { metres: 0, line: [], steps: [] } }
   nav.trip = createTrip({ graph, route, to, avoidBlack: $('avoid').checked })
   awake()
   go('nav')
   $('arrived').hidden = true
-  for (const id of ['next', 'dash', 'speed']) $(id).hidden = false
-  $('again').parentNode.hidden = false
+  for (const id of ['next', 'dash', 'speed', 'follow']) $(id).hidden = false
   $('run').hidden = !preview
   map.setMe(null)
   map.showRoute(route, { fit: false })
@@ -413,7 +443,7 @@ function start() {
 }
 
 function redraw() {
-  nav.graphic = profile(nav.trip.route, 354, 40, 0)
+  nav.graphic = profile(nav.trip.route, 46, { at: 0, marks: false })
   $('progress').replaceChildren(nav.graphic)
 }
 
@@ -434,13 +464,14 @@ function feed(fix) {
     redraw()
     nav.key = ''
   }
+  if (t.state === 'on' || t.state === 'arrived') remember(t.at)
   steer()
   set($('kmh'), String(Math.round((fix.speed || 0) * 3.6)))
   alerts()
   if (t.state === 'arrived') return arrive()
   card(t)
   nav.graphic.move(t.at)
-  number($('left'), [duration(t.left.sec).join(' ')])
+  set($('left'), duration(t.left.sec).join(' '))
   set($('rest'), `${dist(t.left.metres)}, arrive ${clock(t.left.sec)}`)
 }
 
@@ -474,7 +505,7 @@ function card(t) {
   }
   const following = after && (after.type === 'walk' ? walkTo(steps[steps.indexOf(after) + 1]) : words(after))
   $('then').hidden = !after
-  if (after) $('then').replaceChildren('Then', tile(after), following)
+  if (after) $('then').replaceChildren('Then', tile(after), el('span', '', following))
   if (!$('steps').inert) $('navlegs').replaceChildren(...legs(nav.trip.route, t.at))
   padding()
 }
@@ -487,20 +518,47 @@ function alerts() {
     : s === 'lost' ? 'No way to your destination from here.'
     : s === 'far' ? 'You’re too far from the pistes for directions.'
     : Date.now() < nav.rerouted ? 'New route from where you are.' : ''
-  set($('alert'), text)
+  set($('problemtext'), text)
   if ($('alert').hidden === !!text) { $('alert').hidden = !text; padding() }
+}
+
+// What was actually skied, built up as it happens, so a new route never changes what is already behind.
+function remember(at) {
+  const r = nav.trip.route, { trail } = nav
+  if (nav.on !== r) { nav.on = r; nav.upto = 0 }
+  if (at <= nav.upto) return
+  const points = [pointAt(r.line, nav.upto), ...r.line.filter(p => p[3] > nav.upto && p[3] < at), pointAt(r.line, at)]
+  nav.upto = at
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], s = r.steps.find(s => (a[3] + b[3]) / 2 < s.to) ?? r.steps.at(-1)
+    if (!s) return
+    if (!trail.line.length) trail.line.push([a[0], a[1], a[2], 0])
+    const from = trail.metres
+    trail.metres += b[3] - a[3]
+    trail.line.push([b[0], b[1], b[2], trail.metres])
+    let last = trail.steps.at(-1)
+    if (!last || last.type !== s.type || last.id !== s.id || last.level !== s.level) trail.steps.push(last = { type: s.type, id: s.id, level: s.level, from, down: 0 })
+    last.to = trail.metres
+    if (s.type === 'piste') last.down += Math.max(0, a[2] - b[2])
+  }
 }
 
 function arrive() {
   nav.done = true
   nav.player?.stop()
   nav.lock?.release().catch(() => {})
-  for (const id of ['next', 'dash', 'speed', 'run']) $(id).hidden = true
-  $('again').parentNode.hidden = true
-  $('where-now').textContent = to.kind in LIFT ? liftName(to) : title(to)
+  for (const id of ['next', 'dash', 'speed', 'run', 'follow', 'recentre']) $(id).hidden = true
+  const { trail } = nav, lifts = trail.steps.filter(s => s.type === 'lift').length
+  $('where-now').textContent = `${to.kind in LIFT ? liftName(to) : title(to)}, ${clock(0)}`
+  $('done-profile').replaceChildren(...trail.line.length > 1 ? [profile(trail, 112)] : [])
+  $('down').textContent = metresHigh(trail.steps.reduce((m, s) => m + s.down, 0))
+  $('travelled').textContent = dist(trail.metres)
+  $('rode').textContent = lifts
+  $('rodeword').textContent = lifts === 1 ? 'lift' : 'lifts'
   $('arrived').hidden = false
   if (state().s === 'steps') history.back()
-  $('done').focus()
+  padding()
+  $('wherenext').focus()
 }
 
 function endNav() {
@@ -516,9 +574,7 @@ function endNav() {
 
 function following(on) {
   nav.panned = !on
-  $('again').className = on ? '' : 're'
-  $('again').replaceChildren(...on ? [icon('compass')] : [icon('you'), 'Re-centre'])
-  $('again').setAttribute('aria-label', on ? 'Follow my position' : 'Re-centre')
+  $('recentre').hidden = on
 }
 
 function paused() {
@@ -531,7 +587,7 @@ function paused() {
 const root = document.documentElement, scheme = matchMedia('(prefers-color-scheme: dark)')
 function theme(dark) {
   root.dataset.theme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name=theme-color]').content = dark ? '#1D2A40' : '#F7F9FC'
+  document.querySelector('meta[name=theme-color]').content = dark ? '#16223A' : '#FFFFFF'
   $('theme').replaceChildren(icon(dark ? 'sun' : 'moon'))
   $('theme').setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode')
   map.setTheme(dark)
@@ -566,14 +622,23 @@ $('mine').onclick = () => {
   position.start()
 }
 $('tilt').onclick = () => { const on = map.toggle3D(); if (hasMap) { $('tilt').setAttribute('aria-pressed', !!on); $('tilt').classList.toggle('on', !!on) } }
-$('again').onclick = () => { following(true); map.follow(true) }
+$('again').onclick = $('recentre').onclick = () => { following(true); map.follow(true) }
 $('pause').onclick = () => { nav.player.paused ? nav.player.resume() : nav.player.pause(); paused() }
 $('allsteps').onclick = () => { $('navlegs').replaceChildren(...legs(nav.trip.route, nav.t.at)); go('steps') }
 $('done').onclick = () => history.go(-state().d)
+$('wherenext').onclick = () => {
+  // Focus now: iPhones only open the keyboard from inside a tap.
+  $('search').inert = false
+  $('q').focus()
+  pending = () => { from = ME; to = route = null; map.showRoute(null); go('search', { field: 'to', under: 'explore' }) }
+  history.go(-state().d)
+}
 document.addEventListener('visibilitychange', () => { if (nav) awake() })
-addEventListener('popstate', render)
+let pending = null
+addEventListener('popstate', () => { const next = pending; pending = null; (next ?? render)() })
 addEventListener('resize', padding)
-new ResizeObserver(() => { if ($('dash').offsetHeight) document.body.style.setProperty('--dash', `${$('dash').offsetHeight}px`) }).observe($('dash'))
+// Buttons over the map sit above the bottom panel, whatever its height.
+for (const id of ['dock', 'dash']) new ResizeObserver(() => { if ($(id).offsetHeight) document.body.style.setProperty(`--${id}`, `${$(id).offsetHeight}px`) }).observe($(id))
 
 history.replaceState({ s: 'explore', d: 0 }, '')
 render()

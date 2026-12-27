@@ -2,15 +2,15 @@
 import * as gl from './maplibre/maplibre-gl.mjs'
 
 const LIGHT = { land: '#F7F9FC', wood: '#D3E4DA', rock: '#E9EDF3', town: '#ECEAEA', water: '#A8D0F0', building: '#D3D3DA', road: '#fff', roadedge: '#CDD5E0', main: '#FBE3A2', mainedge: '#E3C677',
-  runs: ['#1766E8', '#CE2B26', '#15181E'], pale: ['#A8C8F6', '#EDB0AD', '#A5ADB9'], case: '#fff', rim: '#fff', palerim: '#fff', lift: '#1C2F4D', palelift: '#7B879B', ink: '#0F1C30', tile: '#1C2F4D', label: '#1C2F4D', slate: '#53617A',
-  tree: '#B4CFC0', sign: ['#1766E8', '#CE2B26', '#15181E'], signrim: '#fff', hut: '#8A5427', shadow: 'rgba(58,92,148,.52)', glow: 'rgba(255,255,255,.95)', accent: 'rgba(58,92,148,.12)',
-  route: ['#fff', '#0A35A8', '#1357F5'], past: '#A9B5C6', sky: ['#BFDCF5', '#E3EFFA', '#EDF4FB'] }
+  runs: ['#0072BC', '#CE2B26', '#15181E'], pale: ['#B5D0E6', '#EBC2BF', '#B4BBC7'], case: '#fff', rim: '#fff', palerim: '#fff', lift: '#1C2F4D', palelift: '#7B879B', ink: '#0F1C30', tile: '#1C2F4D', label: '#1C2F4D', slate: '#53617A',
+  tree: '#B4CFC0', sign: ['#0072BC', '#CE2B26', '#15181E'], signrim: '#fff', hut: '#8A5427', shadow: 'rgba(58,92,148,.52)', glow: 'rgba(255,255,255,.95)', accent: 'rgba(58,92,148,.12)',
+  route: ['#fff', '#101C33', '#2340E6'], dash: '#fff', past: '#A9B5C6', sky: ['#BFDCF5', '#E3EFFA', '#EDF4FB'] }
 const DARK = { land: '#1D2A40', wood: '#1A3540', rock: '#26334A', town: '#29344A', water: '#2A5C8C', building: '#3A4A66', road: '#40526F', roadedge: '#18233A', main: '#8A7440', mainedge: '#18233A',
-  runs: ['#4C92FF', '#FF5F55', '#080B10'], pale: ['#35578C', '#7C444B', '#111827'], case: '#111B2D', rim: '#DCE6F3', palerim: '#64748E', lift: '#C4D2E8', palelift: '#6B7F9F', ink: '#F2F6FC', tile: '#40587F', label: '#D3DFF0', slate: '#A6B6CD',
-  tree: '#132C37', sign: ['#2B72EE', '#D93A33', '#0A0D13'], signrim: '#DCE6F3', hut: '#A2683A', shadow: 'rgba(3,7,16,.7)', glow: 'rgba(150,185,240,.30)', accent: 'rgba(3,7,16,.2)',
-  route: ['#0B1424', '#A9C6FF', '#3F7DFF'], past: '#5F7392', sky: ['#0A1222', '#14203A', '#1D2A40'] }
+  runs: ['#3FA9F5', '#FF6A60', '#080B10'], pale: ['#31506F', '#65414A', '#111827'], case: '#111B2D', rim: '#DCE6F3', palerim: '#64748E', lift: '#C4D2E8', palelift: '#6B7F9F', ink: '#F2F6FC', tile: '#40587F', label: '#D3DFF0', slate: '#A6B6CD',
+  tree: '#132C37', sign: ['#146EAF', '#CC342D', '#0A0D13'], signrim: '#DCE6F3', hut: '#A2683A', shadow: 'rgba(3,7,16,.7)', glow: 'rgba(150,185,240,.30)', accent: 'rgba(3,7,16,.2)',
+  route: ['#0B1424', '#F2F6FC', '#6B86FF'], dash: '#40587F', past: '#5F7392', sky: ['#0A1222', '#14203A', '#1D2A40'] }
 
-const FONT = 'SkiPS Map'
+const FONT = 'Signika Map'
 const NAV_ZOOM = 17, NAV_PITCH = 63
 const grade = level => level === 'intermediate' ? 1 : level === 'advanced' || level === 'expert' ? 2 : 0
 const ll = p => [p[1], p[0]]
@@ -34,14 +34,14 @@ function pointAt(line, at) {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
 }
 
-// Condensed like the design's labels: a face declared at 90% width pins the variable axis, even on canvas.
+// Our own family name, so the map does not depend on the stylesheet. A missing file leaves the fallback font.
 async function loadFont() {
-  const faces = [['latin', 'U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201E,U+2022,U+2026,U+20AC,U+2212'],
-    ['latin-ext', 'U+100-130,U+132-137,U+139-148,U+14A-14D,U+150-151,U+154-17E,U+192,U+1A0-1A1,U+1AF-1B0,U+218-21B,U+1E80-1E85,U+1E9E']]
+  const faces = [['latin', 'U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+304,U+308,U+329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'],
+    ['latin-ext', 'U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF']]
   await Promise.all(faces.map(([name, unicodeRange]) => {
-    const face = new FontFace(FONT, `url("${new URL(`fonts/mona-sans-${name}-wdth-normal.woff2`, import.meta.url)}")`, { weight: '200 900', stretch: '90%', unicodeRange })
+    const face = new FontFace(FONT, `url("${new URL(`fonts/signika-${name}.woff2`, import.meta.url)}")`, { weight: '400 700', unicodeRange })
     document.fonts.add(face)
-    return face.load()
+    return face.load().catch(() => {})
   }))
 }
 
@@ -95,9 +95,9 @@ function glyph(x, paths, left, top, size) {
 // Navy or timber rounded square: shape says "lift" or "hut".
 const tile = (C, fill, icon, s) => canvas(s + 8, s + 8, x => {
   x.shadowColor = 'rgba(15,28,48,.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3
-  x.beginPath(); x.roundRect(4, 4, s, s, s * .31); x.fillStyle = '#fff'; x.fill()
+  x.beginPath(); x.roundRect(4, 4, s, s, s / 6); x.fillStyle = '#fff'; x.fill()
   x.shadowColor = 'transparent'
-  x.beginPath(); x.roundRect(6, 6, s - 4, s - 4, s * .31 - 2); x.fillStyle = fill; x.fill()
+  x.beginPath(); x.roundRect(6, 6, s - 4, s - 4, s / 6 - 1.5); x.fillStyle = fill; x.fill()
   glyph(x, icon, 4 + s * .17, 4 + s * .17, s * .66)
 })
 // Tree crowns scattered over the woods close up: uneven sizes and gaps, or they read as polka dots. Round, because the pattern turns with the map.
@@ -139,19 +139,35 @@ function edgeFade([[south, west], [north, east]]) {
 
 const sign = (C, g, ref) => canvas(30, 30, x => {
   x.shadowColor = 'rgba(15,28,48,.3)'; x.shadowBlur = 5; x.shadowOffsetY = 2
-  x.beginPath(); x.arc(15, 15, 12, 0, 7); x.fillStyle = g === 2 ? C.signrim : '#fff'; x.fill()
+  x.beginPath(); x.arc(15, 15, 12.5, 0, 7); x.fillStyle = g === 2 ? C.signrim : '#fff'; x.fill()
   x.shadowColor = 'transparent'
-  x.beginPath(); x.arc(15, 15, 10.2, 0, 7); x.fillStyle = C.sign[g]; x.fill()
+  x.beginPath(); x.arc(15, 15, 10.5, 0, 7); x.fillStyle = C.sign[g]; x.fill()
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'
-  x.font = `780 ${ref.length < 3 ? 11.5 : 9.5}px "${FONT}"`; x.fillText(ref, 15, 15.6)
+  x.font = `700 ${ref.length < 3 ? 13 : 11}px "${FONT}", sans-serif`; x.fillText(ref, 15, 15.6)
 })
 const summit = C => canvas(12, 10, x => {
   x.beginPath(); x.moveTo(6, 1); x.lineTo(11, 9); x.lineTo(1, 9); x.closePath()
   x.lineWidth = 2; x.lineJoin = 'round'; x.strokeStyle = C.case; x.stroke(); x.fillStyle = C.slate; x.fill()
 })
 
+// The route wears the colour of each leg, and turns grey behind the skier. Flat, lifts and walks are dashes on the edge.
+function gradient(C, { route, progress, nav }) {
+  const p = Math.max(progress, 1e-6), stops = []
+  for (const step of route?.steps ?? []) {
+    if (step.to / route.metres <= p) continue
+    const color = step.type === 'piste' ? C.runs[grade(step.level)] : !nav ? C.route[1] : step.type === 'lift' ? C.tile : '#6F7F9A'
+    const at = Math.max(p, step.from / route.metres)
+    if (stops.length && at <= stops.at(-2)) stops[stops.length - 1] = color
+    else stops.push(at, color)
+  }
+  if (!stops.length) stops.push(p, C.route[2])
+  stops[0] = p
+  return ['step', ['line-progress'], C.past, ...stops]
+}
+
 /** Every layer, from the theme. Repainting is just building this list again and re-applying the paint. */
-function layers(C, { pale, progress }) {
+function layers(C, state) {
+  const { pale, progress } = state
   const z = (...stops) => ['interpolate', ['exponential', 1.5], ['zoom'], ...stops]
   const fill = (id, source, color, extra = {}) => ({ id, type: 'fill', source, paint: { 'fill-color': color }, ...extra })
   const line = (id, source, color, width, extra = {}) => ({ id, type: 'line', source, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width }, ...extra })
@@ -163,14 +179,14 @@ function layers(C, { pale, progress }) {
   const runs = pale ? C.pale : C.runs
   const byGrade = colors => ['match', ['get', 'g'], 1, colors[1], 2, colors[2], colors[0]]
   const lift = pale ? C.palelift : C.lift
-  // Route edge and core turn grey behind the skier by moving one gradient stop.
-  const route = (id, color, behind, width) => {
-    const l = line(id, 'route', color, width)
-    delete l.paint['line-color']
-    l.paint['line-gradient'] = ['step', ['line-progress'], behind, Math.max(progress, 1e-6), color]
+  const route = (id, ramp, width) => {
+    const l = line(id, 'route', null, width)
+    l.paint = { 'line-width': width, 'line-gradient': ramp }
     return l
   }
-  const text = (font, size, color, extra = {}) => ({ type: 'symbol', layout: { 'text-field': ['get', 'name'], 'text-font': [font, FONT], 'text-size': size, 'text-letter-spacing': -.01, 'text-padding': 4, ...extra },
+  const dash = (kind, pattern) => ({ id: `route-dash-${kind}`, type: 'line', source: 'legs', filter: ['==', ['get', 'type'], kind], layout: { 'line-cap': kind === 'walk' ? 'round' : 'butt' },
+    paint: { 'line-color': C.dash, 'line-width': z(11, 2.2, 14, 3.4, 17, 6), 'line-dasharray': pattern } })
+  const text = (font, size, color, extra = {}) => ({ type: 'symbol', layout: { 'text-field': ['get', 'name'], 'text-font': [font, FONT], 'text-size': size, 'text-padding': 4, ...extra },
     paint: { 'text-color': color, 'text-halo-color': C.case, 'text-halo-width': 1.8, 'text-halo-blur': .3 } })
   const place = (id, kinds, minzoom, spec) => ({ id, source: 'places', minzoom, filter: ['in', ['get', 'kind'], ['literal', kinds]], ...spec })
 
@@ -194,21 +210,24 @@ function layers(C, { pale, progress }) {
     line('lift', 'lifts', lift, z(11, .9, 14, 1.7, 18, 3.2)),
     line('sel-case', 'sel', ['match', ['get', 'g'], 2, C.rim, C.case], z(11, 8, 14, 12, 18, 24)),
     line('sel', 'sel', ['match', ['get', 'g'], 0, C.runs[0], 1, C.runs[1], 2, C.runs[2], C.lift], z(11, 4.5, 14, 7, 18, 16)),
-    line('route-out', 'route', C.route[0], z(11, 9, 14, 13, 17, 26, 19, 36)),
-    route('route-edge', C.route[1], C.past, z(11, 6.5, 14, 10, 17, 21, 19, 30)),
-    route('route-core', C.route[2], C.past, z(11, 3.6, 14, 6.4, 17, 15, 19, 22)),
+    line('route-out', 'route', C.route[0], z(11, 10, 14, 15, 17, 34, 19, 44)),
+    route('route-edge', ['step', ['line-progress'], C.past, Math.max(progress, 1e-6), C.route[1]], z(11, 7.5, 14, 11.5, 17, 28, 19, 36)),
+    route('route-core', gradient(C, state), z(11, 4.5, 14, 7.4, 17, 21, 19, 28)),
+    dash('lift', [2, 2]), dash('walk', [.05, 2.2]),
+    { id: 'route-arrow', type: 'fill', source: 'arrows', minzoom: 15, layout: { visibility: 'none' },
+      paint: { 'fill-color': '#fff', 'fill-opacity': ['case', ['boolean', ['feature-state', 'gone'], false], 0, 1] } },
     { id: 'station', type: 'circle', source: 'stations', minzoom: 11.8, paint: { 'circle-radius': z(12, 1.6, 14, 3, 18, 6), 'circle-color': C.case, 'circle-stroke-color': lift, 'circle-stroke-width': z(12, 1, 14, 1.6, 18, 2.6), 'circle-pitch-alignment': 'map' } },
     { id: 'halo', type: 'fill', source: 'halo', paint: { 'fill-color': C.route[2], 'fill-opacity': .13, 'fill-outline-color': C.route[2] } },
 
     // Labels: the higher the layer, the earlier it is placed, so the less likely to be dropped.
-    { id: 'peak', source: 'base', minzoom: 12.6, ...k('peak'), ...text('Semibold', 11, C.slate, { 'icon-image': 'summit', 'text-field': ['format', ['get', 'name'], {}, '\n', {}, ['to-string', ['get', 'ele']], { 'font-scale': .9 }], 'text-anchor': 'top', 'text-offset': [0, .5], 'symbol-sort-key': ['-', 0, ['to-number', ['get', 'ele'], 0]] }) },
-    { id: 'piste-name', source: 'pistes', minzoom: 14.6, filter: ['has', 'name'], ...text('Bold', 12, ['match', ['get', 'g'], 1, C.runs[1], 2, C.ink, C.runs[0]], { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-offset': [0, -1.15], 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' }) },
+    { id: 'peak', source: 'base', minzoom: 12.6, ...k('peak'), ...text('Bold', 13, C.slate, { 'icon-image': 'summit', 'text-field': ['format', ['get', 'name'], {}, '\n', {}, ['to-string', ['get', 'ele']], {}], 'text-anchor': 'top', 'text-offset': [0, .5], 'symbol-sort-key': ['-', 0, ['to-number', ['get', 'ele'], 0]] }) },
+    { id: 'piste-name', source: 'pistes', minzoom: 14.6, filter: ['has', 'name'], ...text('Bold', 14, ['match', ['get', 'g'], 1, C.runs[1], 2, C.ink, C.runs[0]], { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-offset': [0, -1.15], 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' }) },
     { id: 'piste-sign', type: 'symbol', source: 'pistes', minzoom: 13.2, filter: ['has', 'sign'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'icon-image': ['get', 'sign'], 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 14 }, paint: {} },
-    { id: 'lift-name', source: 'lifts', minzoom: 13.8, ...text('Semibold', 11.5, C.label, { 'symbol-placement': 'line-center', 'text-offset': [0, 1], 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' }) },
-    place('hut', ['hut', 'food'], 13.8, text('Semibold', 11.5, C.ink, { 'icon-image': 'hut', 'text-optional': true, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 8 })),
+    { id: 'lift-name', source: 'lifts', minzoom: 13.8, ...text('Bold', 13, C.label, { 'symbol-placement': 'line-center', 'text-offset': [0, 1], 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' }) },
+    place('hut', ['hut', 'food'], 13.8, text('Bold', 13, C.ink, { 'icon-image': 'hut', 'text-optional': true, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 8 })),
     { id: 'lift-badge', type: 'symbol', source: 'bases', minzoom: 12.4, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12.4, .7, 14.5, 1], 'icon-padding': 1 }, paint: {} },
-    place('hamlet', ['hamlet', 'pass'], 13, text('Semibold', 12, C.label)),
-    place('village', ['village'], 0, text('Extra Bold', ['interpolate', ['linear'], ['zoom'], 11, 13, 15, 17], C.ink, { 'text-max-width': 8, 'text-variable-anchor': ['center', 'left', 'right', 'top'], 'text-radial-offset': 1.4 })),
+    place('hamlet', ['hamlet', 'pass'], 13, text('Bold', 14, C.label)),
+    place('village', ['village'], 0, text('Bold', ['interpolate', ['linear'], ['zoom'], 11, 18, 15, 20], C.ink, { 'text-max-width': 8, 'text-variable-anchor': ['center', 'left', 'right', 'top'], 'text-radial-offset': 1.4 })),
     // Signs and badges of the route's own legs.
     { id: 'route-mark', type: 'symbol', source: 'marks', layout: { 'icon-image': ['get', 'icon'], 'icon-padding': 2 }, paint: {} },
     // Nothing to see: it keeps labels out from under the start ring and the destination pin.
@@ -225,11 +244,12 @@ function element(html, size) {
   return e
 }
 const ARROW = 'M0-40 34 26Q36 33 28 31L0 18-28 31Q-36 33-34 26Z'
-const arrowSvg = `<svg width="84" height="84" viewBox="-52 -52 104 104" aria-hidden="true"><defs><radialGradient id="sk-under"><stop offset=".4" stop-color="#0F1C30" stop-opacity=".4"/><stop offset="1" stop-color="#0F1C30" stop-opacity="0"/></radialGradient><linearGradient id="sk-arrow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C86FF"/><stop offset="1" stop-color="#1357F5"/></linearGradient></defs><circle r="52" fill="url(#sk-under)"/><path d="${ARROW}" fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="${ARROW}" fill="url(#sk-arrow)"/><path d="M0-40 34 26Q36 33 28 31L0 18Z" fill="#0A35A8"/></svg>`
-const coneSvg = '<svg width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><defs><radialGradient id="sk-cone" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="58"><stop offset=".1" stop-color="#1357F5" stop-opacity=".55"/><stop offset="1" stop-color="#1357F5" stop-opacity="0"/></radialGradient></defs><path d="M0 0-31-49Q0-66 31-49Z" fill="url(#sk-cone)"/></svg>'
-const dotSvg = '<svg width="30" height="30" viewBox="-15 -15 30 30" role="img" aria-label="You are here"><circle r="12" fill="#0F1C30" opacity=".18" cy="1.5"/><circle r="11" fill="#fff"/><circle r="7.5" fill="#1357F5"/></svg>'
-const startSvg = '<svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="7" fill="#fff" stroke="#0F1C30" stroke-width="3.5"/></svg>'
-const pinSvg = '<svg width="34" height="48" viewBox="-17 -45 34 48" role="img" aria-label="Destination"><ellipse rx="7" ry="3" fill="#0F1C30" opacity=".25"/><path d="M0 0c-3-10-15-15-15-28a15 15 0 0 1 30 0C15-15 3-12 0 0z" fill="#CE2B26" stroke="#fff" stroke-width="2"/><circle cy="-28" r="5.5" fill="#fff"/></svg>'
+const arrowSvg = `<svg width="84" height="84" viewBox="-52 -52 104 104" aria-hidden="true"><defs><radialGradient id="sk-under"><stop offset=".4" stop-color="#0F1C30" stop-opacity=".4"/><stop offset="1" stop-color="#0F1C30" stop-opacity="0"/></radialGradient><linearGradient id="sk-arrow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B86FF"/><stop offset="1" stop-color="#2340E6"/></linearGradient></defs><circle r="52" fill="url(#sk-under)"/><path d="${ARROW}" fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="${ARROW}" fill="url(#sk-arrow)"/><path d="M0-40 34 26Q36 33 28 31L0 18Z" fill="#1427A3"/></svg>`
+const coneSvg = '<svg width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><defs><radialGradient id="sk-cone" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="58"><stop offset=".1" style="stop-color:var(--sk-cone)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--sk-cone)" stop-opacity="0"/></radialGradient></defs><path d="M0 0-31-49Q0-66 31-49Z" fill="url(#sk-cone)"/></svg>'
+const dotSvg = '<svg width="30" height="30" viewBox="-15 -15 30 30" role="img" aria-label="You are here"><circle r="13" cy="1" fill="#0F1C30" opacity=".22"/><circle r="12" fill="#fff"/><circle r="8.5" fill="#2340E6"/></svg>'
+// Start and destination take the theme's "you" colour through currentColor.
+const startSvg = '<svg width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8.5" fill="#fff" stroke="currentColor" stroke-width="5"/></svg>'
+const pinSvg = '<svg width="36" height="52" viewBox="-18 -48 36 52" role="img" aria-label="Destination"><ellipse rx="7" ry="3" fill="#0F1C30" opacity=".25"/><path d="M0 0c-3-10-16-16-16-30a16 16 0 0 1 32 0C16-16 3-10 0 0z" fill="currentColor" stroke="#fff" stroke-width="2.5"/><circle cy="-30" r="6" fill="#fff"/></svg>'
 
 export async function createMap(element_, data, { dark = false } = {}) {
   let C = dark ? DARK : LIGHT
@@ -239,7 +259,7 @@ export async function createMap(element_, data, { dark = false } = {}) {
   demProtocol(data.bounds)
   const dem = () => ({ type: 'raster-dem', tiles: ['skidem://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, minzoom: 10, maxzoom: 13 })
   // "Home" is the heart of the area: La Villa, San Cassiano, Corvara and Colfosco. Wider screens see more around it.
-  const homeBox = [[46.53, 11.848], [46.595, 11.94]]
+  const homeBox = [[46.53, 11.843], [46.595, 11.957]]
   const geo = (d, extra) => ({ type: 'geojson', data: d, ...extra })
 
   const lines = data.pistes.map((p, i) => ({ p, i })).filter(x => !x.p.area)
@@ -256,13 +276,13 @@ export async function createMap(element_, data, { dark = false } = {}) {
     stations: geo(collection(data.lifts.flatMap(l => [l.line[0], l.line.at(-1)].map(p => feature('Point', ll(p)))))),
     bases: geo(collection(data.lifts.map((l, i) => feature('Point', ll(l.line[0]), { i, icon: liftIcon(l.kind) })))),
     places: geo(collection(data.places.map((p, i) => feature('Point', ll(p.at), { i, name: p.name, kind: p.kind })))),
-    sel: geo(NONE), halo: geo(NONE), dest: geo(NONE), marks: geo(NONE),
+    sel: geo(NONE), halo: geo(NONE), dest: geo(NONE), marks: geo(NONE), legs: geo(NONE), arrows: geo(NONE, { tolerance: 0 }),
     // The basemap stops short of the northern terrain edge, at 46.63.
     fade: geo(edgeFade([[south, west], [46.63, east]]), { tolerance: 0 }),
     route: geo(NONE, { lineMetrics: true, tolerance: .2 }),
   }
 
-  const state = { pale: false, progress: 0 }
+  const state = { pale: false, progress: 0, route: null, nav: false }
   // Never so far out that the area is a postage stamp.
   const MIN_ZOOM = 10.6 + Math.log2(Math.max(1, element_.clientWidth / 600)), MAX_ZOOM = 18.5
   const map = new gl.Map({
@@ -279,20 +299,21 @@ export async function createMap(element_, data, { dark = false } = {}) {
   map.addControl(attribution, 'bottom-left')
   // MapLibre opens the compact credit by itself; the OSM name stays visible, the rest sits behind the i.
   const css = document.createElement('style')
-  css.textContent = `.maplibregl-ctrl-attrib.maplibregl-compact{min-height:0;margin:0 0 4px 6px;padding:1px 24px 1px 8px;font:500 10px/16px "Mona Sans",system-ui,sans-serif;background:var(--sk-credit)}
+  css.textContent = `.maplibregl-ctrl-attrib.maplibregl-compact{min-height:0;margin:0 0 2px 12px;padding:0 24px 0 6px;border-radius:0;font:400 12px/18px "${FONT}",Signika,system-ui,sans-serif;background:var(--sk-credit)}
 .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner{display:block;color:inherit}
 .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-more{display:none}
-.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button{right:0;left:auto;height:18px;width:20px;background-size:14px;background-position:center;background-color:transparent;opacity:.55}
+.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button{filter:var(--sk-credit-icon);right:0;left:auto;top:0;height:18px;width:20px;border-radius:0;background-size:14px;background-position:center;background-color:transparent;opacity:.55}
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib{color:var(--sk-credit-ink)}`
   document.head.append(css)
   const creditTheme = () => {
+    for (const m of [startMark, endMark]) m.getElement().style.color = C.route[2]
+    element_.style.setProperty('--sk-cone', C === DARK ? '#8FA3FF' : '#2340E6')
+    element_.style.setProperty('--sk-credit-icon', C === DARK ? 'invert(1)' : 'none')
     element_.style.setProperty('--sk-credit', C === DARK ? 'rgba(17,27,45,.75)' : 'rgba(255,255,255,.75)')
     element_.style.setProperty('--sk-credit-ink', C === DARK ? '#A6B6CD' : '#53617A')
   }
-  creditTheme()
-
   const images = () => {
-    const out = { summit: summit(C), trees: trees(C), hut: tile(C, C.hut, icons.hut, 20), 'pin-space': canvas(28, 40, () => {}), 'ring-space': canvas(24, 24, () => {}) }
+    const out = { summit: summit(C), trees: trees(C), hut: tile(C, C.hut, icons.hut, 20), 'pin-space': canvas(34, 46, () => {}), 'ring-space': canvas(28, 28, () => {}) }
     for (const name of ['gondola', 'chair', 'drag']) out[name] = tile(C, C.tile, icons[name], 24)
     for (const { p } of lines) if (p.ref) out[signName(p)] ??= sign(C, grade(p.level), p.ref)
     return out
@@ -315,22 +336,23 @@ export async function createMap(element_, data, { dark = false } = {}) {
   const dot = marker(dotSvg, 30)
   const arrow = marker(arrowSvg, 84, { rotationAlignment: 'map', pitchAlignment: 'viewport' })
   const startMark = marker(startSvg, 20)
-  const endMark = new gl.Marker({ element: element(pinSvg, 34), anchor: 'bottom', offset: [0, 3], subpixelPositioning: true, opacityWhenCovered: '1' })
-  endMark.getElement().style.height = '48px'
+  const endMark = new gl.Marker({ element: element(pinSvg, 36), anchor: 'bottom', offset: [0, 4], subpixelPositioning: true, opacityWhenCovered: '1' })
+  endMark.getElement().style.height = '52px'
   const put = (m, pos) => m.setLngLat(ll(pos)).addTo(map)
+  creditTheme()
   const setPin = (pos, start) => {
     if (pos) put(endMark, pos)
     else endMark.remove()
     source('dest', collection([pos && feature('Point', ll(pos), { icon: 'pin-space', anchor: 'bottom' }), start && feature('Point', ll(start), { icon: 'ring-space', anchor: 'center' })].filter(Boolean)))
   }
 
-  // One sign or badge along each leg of the route (two on long runs). While navigating, those already reached go.
+  // One sign or badge along each leg of the route. While navigating, those already reached go.
   let marks = [], marksShown = ''
   const routeMarks = next => (next?.steps ?? []).flatMap(step => {
     const lift = step.type === 'lift' && data.lifts.find(l => l.id === step.id)
     const icon = lift ? liftIcon(lift.kind) : step.type === 'piste' && step.ref && `sign-${grade(step.level)}-${step.ref}`
-    const long = step.to - step.from > 900
-    return icon ? (long ? [.3, .7] : [.5]).map(k => { const at = lerp(step.from, step.to, k); return { at, icon, pos: pointAt(next.line, at) } }) : []
+    const at = (step.from + step.to) / 2
+    return icon ? [{ at, icon, pos: pointAt(next.line, at) }] : []
   })
   const showMarks = () => {
     const list = navigating ? marks.filter(m => m.at > s.at + 70) : marks
@@ -365,6 +387,28 @@ export async function createMap(element_, data, { dark = false } = {}) {
     return { ...pad, top: Math.max(pad.top, h - pad.bottom - 220) }
   }
 
+  // White arrows lie on the ground every 46 m, like the design's; those behind the skier are switched off one by one.
+  let arrows = [], gone = 0
+  const resetArrows = () => { map.removeFeatureState({ source: 'arrows' }); gone = 0 }
+  const routeShapes = next => {
+    arrows = []
+    for (let at = 20; next && at < next.metres - 12; at += 46) arrows.push(at)
+    source('arrows', collection(arrows.map((at, id) => {
+      const p = pointAt(next.line, at), q = pointAt(next.line, at + 4)
+      const dy = (q[0] - p[0]) * KY, dx = (q[1] - p[1]) * KX, len = Math.hypot(dx, dy) || 1, y = dy / len, x = dx / len
+      const ring = [[3.3, 0], [-1.2, 2.9], [-3.3, 2.9], [1.2, 0], [-3.3, -2.9], [-1.2, -2.9]].map(([u, v]) => [p[1] + (x * u - y * v) / KX, p[0] + (y * u + x * v) / KY])
+      return { ...feature('Polygon', [[...ring, ring[0]]]), id }
+    })))
+    resetArrows()
+    source('legs', collection((next?.steps ?? []).filter(step => step.type !== 'piste').map(step => feature('LineString',
+      [pointAt(next.line, step.from), ...next.line.filter(p => p[3] > step.from && p[3] < step.to), pointAt(next.line, step.to)].map(ll), { type: step.type }))))
+  }
+  const routeMode = () => {
+    state.nav = navigating
+    for (const id of ['route-dash-lift', 'route-dash-walk']) map.setLayoutProperty(id, 'visibility', navigating ? 'none' : 'visible')
+    map.setLayoutProperty('route-arrow', 'visibility', navigating ? 'visible' : 'none')
+  }
+
   const setProgress = at => {
     showMarks()
     const f = route ? clamp(at / route.metres, 0, 1) : 0
@@ -372,6 +416,8 @@ export async function createMap(element_, data, { dark = false } = {}) {
     if (route && Math.abs(at - s.painted) < 10 && f < 1) return
     s.painted = at; state.progress = f
     for (const l of layers(C, state)) if (l.paint['line-gradient']) map.setPaintProperty(l.id, 'line-gradient', l.paint['line-gradient'])
+    if (gone && arrows[gone - 1] > at + 4) resetArrows()
+    while (gone < arrows.length && arrows[gone] <= at + 4) map.setFeatureState({ source: 'arrows', id: gone++ }, { gone: true })
   }
 
   const step = now => {
@@ -497,8 +543,8 @@ export async function createMap(element_, data, { dark = false } = {}) {
 
   const showRoute = (next, { fit: doFit = true } = {}) => {
     route = next
-    state.pale = Boolean(next); state.progress = 0; s.painted = -1; s.at = 0; s.fromAt = null
-    paint(); otherSigns(!next)
+    state.route = next; state.pale = Boolean(next); state.progress = 0; s.painted = -1; s.at = 0; s.fromAt = null
+    paint(); otherSigns(!next); routeShapes(next)
     marks = routeMarks(next); showMarks()
     source('route', next ? feature('LineString', next.line.map(ll)) : NONE)
     source('sel', NONE)
@@ -547,7 +593,7 @@ export async function createMap(element_, data, { dark = false } = {}) {
     const ahead = route && pointAt(route.line, 40)
     Object.assign(s, { pos: start ?? null, from: start, to: null, at: 0, fromAt: null, fixes: 0, painted: -1, zoom: NAV_ZOOM, zoomTarget: NAV_ZOOM })
     s.heading = s.target = s.camBearing = me?.heading ?? (route ? bearingTo(route.line[0], ahead) : map.getBearing())
-    showMe(); startMark.remove(); showMarks()
+    showMe(); startMark.remove(); showMarks(); routeMode(); paint(); resetArrows()
     if (route) setPin(route.line.at(-1))
     if (start) put(arrow.setRotation(s.heading), start)
     relief(true); tilted = true
@@ -561,7 +607,7 @@ export async function createMap(element_, data, { dark = false } = {}) {
     cancelAnimationFrame(frame); frame = 0
     arrow.remove()
     state.progress = 0; s.painted = -1
-    paint(); showMarks()
+    routeMode(); paint(); showMarks(); resetArrows()
     if (route) { put(startMark, route.line[0]); setPin(route.line.at(-1), route.line[0]) }
     showMe()
     map.easeTo({ pitch: 0, bearing: 0, zoom: 14.5, padding: pad, duration: reduced() ? 0 : 800 })
@@ -577,8 +623,8 @@ export async function createMap(element_, data, { dark = false } = {}) {
     },
     setPadding(p) {
       pad = { top: p.top ?? 0, bottom: p.bottom ?? 0, left: p.left ?? 0, right: p.right ?? 0 }
-      // The credit must not hide under a side panel.
-      element_.querySelector('.maplibregl-ctrl-bottom-left').style.left = `${pad.left}px`
+      // The credit sits just above the bottom panel and beside a side panel.
+      Object.assign(element_.querySelector('.maplibregl-ctrl-bottom-left').style, { left: `${pad.left}px`, bottom: `${pad.bottom}px` })
       if (navigating) return wake()
       const refit = map.isMoving() && lastFit
       map.setPadding(pad)

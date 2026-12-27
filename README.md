@@ -12,6 +12,6 @@ Everything the phone needs is in `app/`; there is no build step. Put that folder
 
 How it fits together: `route.js` finds the way, `position.js` reads GPS and compass, `trip.js` follows you along the route, `map.js` draws, `app.js` runs the screens.
 
-Map data © OpenStreetMap contributors (ODbL). Terrain: Mapzen terrain tiles on AWS. Map library: MapLibre GL JS. Font: Mona Sans (OFL). Icons: Phosphor (MIT).
+Map data © OpenStreetMap contributors (ODbL). Terrain: Mapzen terrain tiles on AWS. Map library: MapLibre GL JS. Font: Signika (OFL). Icons: Phosphor (MIT).
 
 The map can't know about closed lifts, closed runs or snow conditions. Signs on the mountain always come first.

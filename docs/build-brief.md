@@ -1,20 +1,20 @@
-# Build brief: version 2, live navigation that feels like Google Maps
+# Build brief: SkiPS with the Wayfinder design
 
-A static, installable phone web app for skiing in Alta Badia. Search a piste, lift, village or hut, see the route, press Start, and follow an arrow that moves with you and turns when you turn. It works offline after the first load. The user called version 1 ugly and cheap: polish matters as much as function.
+A static, installable phone web app for skiing in Alta Badia. Search a piste, lift, village or hut, see the route, press Start, and follow an arrow that moves with you and turns when you turn. It works offline after the first load. Polish matters as much as function.
 
-This describes the design the app has now; it is rewritten once a new one is picked.
+**The design is code.** Run `python3 design/wayfinder/build.py`, then open `design/wayfinder/look/index.html` (six screens, light on top, dark below; one file per screen beside it, 390x844). `design/wayfinder/ui.css` is the finished stylesheet: it replaces `app/style.css`, plus only what real states need, as new rules in the same style. `design/wayfinder/build.py` shows the markup for every component; `design/wayfinder/maps.py` holds the map colours, route drawing, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
 
-**The design is code.** In commit `5ad388f`, run `python3 design/build.py`, then open `design/look/index.html` (five screens, light on top, dark below). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
+What makes it Wayfinder, so never water it down:
+- What you press or drag is rounded (14px, the sheet 20px). What you read is square and belongs to a screen edge. Circles are only ever piste signs, small squares lifts and huts.
+- The route wears the colour of each leg: blue, red or black piste, navy for a lift, grey for a walk, with white arrows on it while navigating. Behind the skier it turns grey.
+- `--go` (`#2340E6`) is you and the one thing to press. It is not piste blue (`#0072BC`). Red is a piste, never a button; the destination pin is `--go` too.
+- "Where to?" sits at the bottom, under the thumb.
+- The next instruction fills the top edge in the colour of what comes next, distance at 84px. "Then" hangs below it as a small tab.
+- The route sheet shows the signs to follow in order; arriving sums up the trip.
+- Signika for everything, its Negative cut for light words on dark. Sizes 15, 18, 24, 36, 56, 84, and 12 for the map credit. Weights 400 and 700.
+- Light and dark are equals. `data-theme="light|dark"` on `<html>` switches the CSS tokens; `LIGHT` and `DARK` in `design/wayfinder/maps.py` are the matching map colours. Black runs get a light outline in the dark.
 
-What makes it SkiPS, so never water it down:
-- Shape carries meaning. A circle is only ever a piste sign with its number; lifts are navy rounded squares, huts timber, walking grey.
-- The navigation card takes the colour of what comes next: blue, red or black piste, navy for a lift.
-- Every route shows its climbs and descents, coloured by leg, and navigation moves the blue dot along it.
-- Steps are one continuous line in the colours you will ski.
-- Blue `#1357F5` means you and your route. Red is a piste or the destination, never a button.
-- Mona Sans only: wide and heavy for big numbers, slightly narrow for distances and map labels. No tabular figures (their zeros are slashed).
-- Light and dark are equals. `data-theme="light|dark"` on `<html>` switches the CSS tokens; `LIGHT` and `DARK` in `design/maps.py` are the matching map colours. Black runs get a light outline in the dark, on the map and in the panels.
-- No grey icon circles, no floating pills, no hairline between list rows.
+Fonts are local: `app/fonts/signika-latin.woff2`, `signika-latin-ext.woff2`, `signika-negative-latin.woff2`, `signika-negative-latin-ext.woff2` (variable, weight 400 to 700). A missing font file must never stop the map or a screen.
 
 ## Rules for everyone
 - Plain ES modules, no build step, no frameworks, no new dependencies, nothing loaded from another host.
@@ -43,7 +43,7 @@ export async function createMap(element, data, {dark})  // resolves when the fir
   onPick(fn),              // fn(item) when a piste, lift or place (raw data.json object) is tapped
   onPan(fn),               // fn() when the user drags, rotates or pinches: following stops by itself
   setTheme(dark),          // recolours in place: camera, route, markers and following carry on
-  setPadding({top, bottom}),  // px covered by panels
+  setPadding({top, bottom, left}),  // px covered by panels; the map credit sits just above `bottom`, 12 px in, and panels leave it 22 px
   home(),                  // the whole ski area
   showItem(item | null),   // pin and highlight, fly there
   showRoute(route | null, {fit = true}),  // route on top, every other piste pale

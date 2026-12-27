@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>SkiPS</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F7F9FC">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SkiPS">
@@ -12,7 +12,7 @@
   try { var t = localStorage.getItem('skips-theme') } catch {}
   if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   document.documentElement.dataset.theme = t
-  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#1D2A40' : '#F7F9FC'
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#16223A' : '#FFFFFF'
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -25,19 +25,19 @@
 
 <div id="explore" class="screen">
   <h1 class="sr">SkiPS</h1>
-  <div class="finder">
-    <button id="where"><svg class="i" aria-hidden="true"><use href="icons.svg#search"/></svg>Where to?</button>
-    <div class="kinds">
-      <button class="intermediate" data-kind="piste"><svg class="i" aria-hidden="true"><use href="icons.svg#ski"/></svg>Pistes</button>
-      <button class="lift" data-kind="lift"><svg class="i" aria-hidden="true"><use href="icons.svg#gondola"/></svg>Lifts</button>
-      <button class="hut" data-kind="hut"><svg class="i" aria-hidden="true"><use href="icons.svg#hut"/></svg>Huts</button>
-    </div>
-  </div>
   <p id="note" class="note" aria-live="polite"></p>
   <div class="stack tools">
     <button id="theme"><svg class="i" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
     <button id="tilt" aria-label="Show the map in 3D" aria-pressed="false">3D</button>
     <button id="mine" aria-label="Go to my position"><svg class="i" aria-hidden="true"><use href="icons.svg#you"/></svg></button>
+  </div>
+  <div id="dock" class="dock">
+    <button id="where" class="go where"><svg class="i" aria-hidden="true"><use href="icons.svg#search"/></svg>Where to?</button>
+    <div class="kinds">
+      <button data-kind="piste"><span class="sign intermediate"><svg class="i" aria-hidden="true"><use href="icons.svg#ski"/></svg></span>Pistes</button>
+      <button data-kind="lift"><span class="tile lift"><svg class="i" aria-hidden="true"><use href="icons.svg#gondola"/></svg></span>Lifts</button>
+      <button data-kind="hut"><span class="tile hut"><svg class="i" aria-hidden="true"><use href="icons.svg#hut"/></svg></span>Huts</button>
+    </div>
   </div>
 </div>
 
@@ -71,8 +71,9 @@
     </div>
     <div id="plan" class="plan">
       <div class="sum"><h1 class="big" id="mins"></h1><p class="r"><b id="arrive"></b><span id="far"></span></p></div>
+      <ol id="chain" class="chain" aria-label="Signs to follow"></ol>
       <div id="climb"></div>
-      <button id="start" class="go"><svg class="i" aria-hidden="true"><use href="icons.svg#you"/></svg>Start</button>
+      <button id="start" class="go">Start</button>
       <label class="opt" id="avoidrow"><span class="sign advanced"></span>Avoid black runs<input id="avoid" class="switch" type="checkbox" role="switch"></label>
       <ol id="legs" class="legs"></ol>
     </div>
@@ -82,27 +83,36 @@
 <div id="nav" class="screen" inert>
   <section id="next" class="next">
     <div class="main"><span id="badge"></span><div><p class="big" id="togo"></p><h1 class="n" id="what" aria-live="polite"></h1></div></div>
+    <p class="alert" id="alert" aria-live="polite" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#warn"/></svg><span id="problemtext"></span></p>
     <p class="then" id="then"></p>
-    <p class="then alert" id="alert" aria-live="polite" hidden></p>
   </section>
   <div id="run" class="run" hidden>
-    <div>Preview<button id="pause"></button></div>
+    <div>Preview<button id="pause" class="pause"></button></div>
     <p id="hint" hidden>Turn your phone to turn the arrow.</p>
   </div>
-  <div id="speed" class="speed"><b class="big" id="kmh">0</b><span>km/h</span></div>
-  <div class="stack again"><button id="again"></button></div>
-  <section id="dash" class="dash">
+  <div id="speed" class="speed"><b id="kmh">0</b><span>km/h</span></div>
+  <button id="recentre" class="recentre" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#you"/></svg>Re-centre</button>
+  <div id="follow" class="stack follow">
+    <button id="allsteps" aria-label="All steps"><svg class="i" aria-hidden="true"><use href="icons.svg#list"/></svg></button>
+    <button id="again" aria-label="Follow my position"><svg class="i" aria-hidden="true"><use href="icons.svg#compass"/></svg></button>
+  </div>
+  <section id="dash" class="dock live">
     <div id="progress"></div>
     <div class="row">
-      <p class="stat"><b class="big" id="left"></b><span id="rest"></span></p>
-      <button id="allsteps" class="steps" aria-label="All steps"><svg class="i" aria-hidden="true"><use href="icons.svg#list"/></svg></button>
+      <p class="stat"><b id="left"></b><span id="rest"></span></p>
       <button id="end" class="stop">End</button>
     </div>
   </section>
-  <section id="arrived" class="dash arrive" hidden>
+  <section id="arrived" class="dock arrive" hidden>
     <h1>You’ve arrived</h1>
-    <p id="where-now"></p>
-    <button id="done" class="go">Done</button>
+    <p class="sub" id="where-now"></p>
+    <div id="done-profile"></div>
+    <div class="tally">
+      <p><b id="down"></b><span>skied downhill</span></p>
+      <p><b id="travelled"></b><span>travelled</span></p>
+      <p><b id="rode"></b><span id="rodeword">lifts</span></p>
+    </div>
+    <div class="pair"><button id="wherenext" class="go">Where next?</button><button id="done" class="stop">Done</button></div>
   </section>
 </div>
 
