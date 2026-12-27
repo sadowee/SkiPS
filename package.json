@@ -1,1 +1,1 @@
-{"type":"module","private":true,"scripts":{"test":"node --test test/*.test.mjs"}}
+{"type":"module","private":true,"scripts":{"test":"node --test test/*.test.mjs","deploy":"git push origin $(git subtree split --prefix app):refs/heads/gh-pages"}}
