@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alta Badia ski navigator</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17335c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Alta Badia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Ski map of Alta Badia"></div>
+
+<section id="search" class="card">
+  <div class="field" id="from-row" hidden>
+    <label for="from">From</label>
+    <input id="from" autocomplete="off" spellcheck="false" enterkeyhint="search">
+  </div>
+  <div class="field">
+    <label for="to">To</label>
+    <input id="to" placeholder="Piste, lift, village or hut" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <button id="clear" class="quiet" hidden>Clear</button>
+  </div>
+  <ul id="results" hidden></ul>
+</section>
+
+<section id="banner" hidden aria-live="polite">
+  <div id="now"></div>
+  <div id="next"></div>
+</section>
+
+<button id="locate" class="round" aria-label="Show my position"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+
+<section id="sheet" class="card" hidden>
+  <p id="message" role="status"></p>
+  <div id="plan">
+    <div id="summary"></div>
+    <label class="switch"><input type="checkbox" id="avoid"><span>Avoid black runs</span></label>
+    <ol id="steps"></ol>
+    <div class="actions"><button id="start" class="main">Start</button><button id="preview">Preview</button></div>
+  </div>
+  <div id="driving" hidden>
+    <div id="left"></div>
+    <button id="end">End</button>
+  </div>
+</section>
+
+<script src="leaflet/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
