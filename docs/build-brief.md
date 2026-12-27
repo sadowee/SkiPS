@@ -2,7 +2,9 @@
 
 A static, installable phone web app for skiing in Alta Badia. Search a piste, lift, village or hut, see the route, press Start, and follow an arrow that moves with you and turns when you turn. It works offline after the first load. The user called version 1 ugly and cheap: polish matters as much as function.
 
-**The design is code.** Run `python3 design/build.py`, then open `design/look/index.html` (five screens, light on top, dark below). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
+This describes the design the app has now; it is rewritten once a new one is picked.
+
+**The design is code.** In commit `5ad388f`, run `python3 design/build.py`, then open `design/look/index.html` (five screens, light on top, dark below). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
 
 What makes it SkiPS, so never water it down:
 - Shape carries meaning. A circle is only ever a piste sign with its number; lifts are navy rounded squares, huts timber, walking grey.

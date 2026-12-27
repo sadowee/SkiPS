@@ -1,0 +1,126 @@
+/* SkiPS components.
+   Shape: what you press is rounded (one radius, 14); what you read is square and belongs to a screen edge. Circles are piste signs, small squares lifts and huts.
+   Colour: piste colours only ever mean pistes. --go is you and the one thing to press.
+   Type: Signika, drawn for signs in public places; its Negative cut is for light words on dark. Sizes: 15 18 24 36 56 84, and 12 for the map credit. Two weights. */
+:root{
+  color-scheme:light;
+  --pos:"Signika","Trebuchet MS",sans-serif;--neg:"Signika Negative","Signika","Trebuchet MS",sans-serif;--text:var(--pos);
+  --ink:#101C33;--slate:#4C5B75;--line:#D9E0EA;--fill:#EDF1F6;--snow:#fff;
+  --blue:#0072BC;--red:#CE2B26;--black:#15181E;--lift:#1C2F4D;--timber:#8A5427;--cable:#1C2F4D;--rim:transparent;--ground:#F6F8FB;--dots:#9DABC0;--go:#2340E6;--on-go:#fff;
+  --r:14px;--cast:0 2px 6px rgba(16,28,51,.12),0 10px 28px rgba(16,28,51,.16);
+  --ease:cubic-bezier(.2,.8,.2,1)
+}
+[data-theme=dark]{
+  color-scheme:dark;--text:var(--neg);
+  --ink:#EDF3FB;--slate:#A9B8CF;--line:#2C3C56;--fill:#23324A;--snow:#16223A;
+  --blue:#146EAF;--red:#CC342D;--black:#0A0D13;--lift:#40587F;--timber:#9A6236;--cable:#A9BBD6;--rim:#DCE6F3;--ground:#0F1828;--dots:#627697;--go:#4C66F5;
+  --cast:0 2px 6px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.45)
+}
+*,*::before,*::after{box-sizing:border-box}
+.app{position:relative;overflow:hidden;color:var(--ink);background:var(--ground);font:400 18px/1.25 var(--text);-webkit-font-smoothing:antialiased}
+.app ::selection{background:var(--go);color:var(--on-go)}
+:where(.app) :where(button,input){font:inherit;color:inherit;border:0;border-radius:var(--r);background:none;padding:0;margin:0}
+:where(.app) :where(h1,h2,p,ol,ul){margin:0;padding:0;list-style:none;font-size:inherit;font-weight:inherit}
+:where(.app) :where(button){cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,transform .15s var(--ease)}
+.app button:active{transform:scale(.97)}
+.app :focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.i{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+b,.n,.big,h1{font-weight:700}
+.big{font-size:56px;line-height:.9;letter-spacing:-.02em}.big small{font-size:24px;margin-left:5px;letter-spacing:0}
+.n{display:block;font-size:18px;line-height:1.2}
+.sub{color:var(--slate);font-size:15px}
+.d{font-weight:700;white-space:nowrap}
+
+.sign,.tile{--s:44px;width:var(--s);height:var(--s);flex:none;display:grid;place-items:center;color:#fff;background:var(--c);font-family:var(--neg)}
+.sign{border-radius:50%;font-size:calc(var(--s)*.45);font-weight:700;line-height:1}
+.sign.long{font-size:calc(var(--s)*.36)}.sign .i,.tile .i{width:62%;height:62%}
+.sign.advanced{box-shadow:0 0 0 1.5px var(--rim)}
+.tile{border-radius:calc(var(--s)*.14)}
+.easy{--c:var(--blue)}.intermediate{--c:var(--red)}.advanced{--c:var(--black)}.lift{--c:var(--lift)}.hut{--c:var(--timber)}
+.tile.quiet{background:var(--fill);color:var(--ink)}
+
+.stack{position:absolute;right:12px;width:52px;border-radius:var(--r);background:var(--snow);box-shadow:var(--cast);overflow:hidden}
+.stack button{width:52px;height:52px;display:grid;place-items:center;font-weight:700;border-radius:0}
+.stack button+button{box-shadow:inset 0 1px var(--line)}
+.stack .on{color:var(--go)}[data-theme=dark] .stack .on{color:#8FA3FF}
+.credit{position:absolute;left:12px;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--snow) 75%,transparent);padding:1px 5px}
+
+/* explore: one obvious thing to press, where the thumb is */
+.dock{position:absolute;left:0;right:0;bottom:0;background:var(--snow);box-shadow:var(--cast);padding:16px 16px 30px}
+.go{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;flex:none;background:var(--go);color:var(--on-go);font:700 24px/1 var(--neg)}
+.where{justify-content:flex-start;padding:0 20px}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
+.kinds button{height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700}
+.kinds .sign,.kinds .tile{--s:32px}
+
+.search{position:absolute;inset:0;background:var(--snow);padding:48px 0 0;display:flex;flex-direction:column}
+.field{display:flex;align-items:center;height:60px;flex:none;margin:0 16px;border-radius:var(--r);background:var(--fill);box-shadow:inset 0 0 0 2px var(--go)}
+.field button{width:52px;height:60px;display:grid;place-items:center}
+.field input{flex:1;min-width:0;height:100%;outline:0;font-size:24px;font-weight:700;caret-color:var(--go)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 16px 4px;flex:none}
+.tabs button{height:44px;font-weight:700;color:var(--slate)}
+.tabs [aria-pressed=true]{background:var(--ink);color:var(--snow)}
+.hits{overflow:hidden}
+.hit{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 16px;text-align:left}
+.hit .t{flex:1;min-width:0}.hit .n{font-weight:400}
+
+.ends{position:absolute;left:0;right:0;top:0;background:var(--snow);box-shadow:var(--cast);display:grid;grid-template-columns:52px 22px 1fr;padding:44px 16px 4px 0}
+.ends .back{grid-row:1/3;display:grid;place-items:center}
+.ends .wire{grid-row:1/3;position:relative}
+.ends .wire::before{content:"";position:absolute;left:3px;top:16px;width:16px;height:16px;border-radius:50%;border:4.5px solid var(--go)}
+.ends .wire::after{content:"";position:absolute;left:9.5px;top:36px;height:20px;border-left:3px dotted var(--dots)}
+.ends .wire .i{position:absolute;left:0;bottom:12px;width:22px;height:22px;color:var(--go)}
+.ends .end{height:48px;text-align:left;padding-left:12px;border-radius:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ends .end+.end{box-shadow:inset 0 1px var(--line);font-weight:700}
+
+/* the sheet can be dragged, so it is rounded */
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:20px 20px 0 0;background:var(--snow);box-shadow:var(--cast);padding:0 16px;display:flex;flex-direction:column}
+.grab{width:100%;height:22px;flex:none;display:grid;place-items:center}
+.grab::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--dots)}
+.sum{display:flex;align-items:flex-end;justify-content:space-between}
+.sum .r{text-align:right;color:var(--slate)}.sum .r b{display:block;color:var(--ink)}
+/* the whole trip at a glance: the signs to follow, in order */
+.chain{display:flex;justify-content:space-between;margin-top:18px;background:linear-gradient(var(--dots),var(--dots)) center/100% 3px no-repeat}
+.chain .sign,.chain .tile{--s:28px;outline:3px solid var(--snow)}.chain .long{font-size:12px}
+.profile{display:block;width:100%;margin-top:8px;overflow:visible}
+.profile text{font-size:15px;fill:var(--slate)}
+.profile .easy{stroke:var(--blue)}.profile .intermediate{stroke:var(--red)}.profile .advanced{stroke:var(--black)}.profile .rim{stroke:var(--rim)}.profile .cable{stroke:var(--cable)}.profile .walk,.profile .past{stroke:var(--dots)}.profile .veil{stroke:var(--snow)}.profile .you{fill:var(--go);stroke:var(--snow)}
+.sheet .go{margin-top:10px}
+.opt{display:flex;align-items:center;gap:12px;min-height:60px;flex:none;font-weight:700}
+.opt .sign{--s:24px}
+.switch{appearance:none;-webkit-appearance:none;margin-left:auto;width:54px;height:32px;border-radius:16px;background:var(--dots);position:relative;transition:background-color .2s}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:transform .25s var(--ease)}
+.switch:checked{background:var(--go)}.switch:checked::after{transform:translateX(22px)}
+
+.legs{border-top:1px solid var(--line);margin:0 -16px;padding:14px 16px}
+.leg{display:grid;grid-template-columns:44px 1fr auto;gap:0 14px;min-height:64px;position:relative}
+.leg::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:6px;background:var(--c,var(--dots))}
+.leg.walk::before{left:20px;width:0;border-left:4px dotted var(--dots);background:none}
+.leg:last-child::before{display:none}
+.leg .sign,.leg .tile{position:relative}.leg .n{padding-top:2px}.leg .d{padding-top:2px}
+
+/* live: the top of the screen is the sign to look for */
+.next{position:absolute;left:0;right:0;top:0;background:var(--c);color:#fff;font-family:var(--neg)}
+.next .main{display:flex;align-items:center;gap:18px;padding:46px 16px 16px}
+.next .big{font-size:84px;line-height:.82}.next .big small{font-size:36px}
+.next h1.n{font-size:24px;margin-top:8px;line-height:1.1}
+.next .sign,.next .tile{--s:92px;background:#fff;color:var(--c)}
+.next .then{position:absolute;left:0;top:100%;display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;background:color-mix(in srgb,var(--c) 72%,#000);font-weight:700}
+.next .then .sign,.next .then .tile{--s:28px;background:var(--c);color:#fff;box-shadow:0 0 0 1.5px #fff}
+.next.advanced{border-bottom:2px solid var(--rim)}
+.speed{position:absolute;left:12px;width:64px;height:64px;border-radius:4px;background:var(--snow);box-shadow:var(--cast);display:grid;place-content:center;text-align:center}
+.speed b{font-size:24px;line-height:1}.speed span{font-size:15px;line-height:1.1;color:var(--slate)}
+.live{padding:4px 16px 26px}
+.live .profile{margin:0}
+.live .row{display:flex;align-items:center;gap:16px;margin-top:6px}
+.stat{flex:1;display:flex;align-items:baseline;gap:12px;white-space:nowrap}.stat b{font-size:24px}.stat span{color:var(--slate)}
+.stop{height:52px;padding:0 24px;background:var(--fill);font-weight:700}
+
+.arrive{padding:20px 16px 30px}
+.arrive h1{font-size:36px;line-height:1.05}
+.arrive .sub{font-size:18px}
+.tally{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;margin:14px 0 20px}
+.tally b{display:block;font-size:24px}.tally span{font-size:15px;color:var(--slate)}
+.pair{display:grid;grid-template-columns:1fr auto;gap:10px}.pair .stop{height:64px}
+@media (prefers-reduced-motion:reduce){.app *{transition:none!important}}

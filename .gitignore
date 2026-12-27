@@ -1,4 +1,6 @@
 .DS_Store
 __pycache__/
 node_modules/
-design/look/
+design/*/look/
+.claude/
+.impeccable/config.local.json

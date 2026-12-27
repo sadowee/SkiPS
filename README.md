@@ -6,7 +6,7 @@ Everything the phone needs is in `app/`; there is no build step. Put that folder
 
 - Try it: `python3 -m http.server 8123 --directory app`, then open http://localhost:8123. Choose a start by hand and Start plays a preview.
 - Tests: `npm test`
-- Design: `python3 design/build.py`, then open `design/look/index.html`
+- Design: `python3 design/wayfinder/build.py`, then open `design/wayfinder/look/index.html` (an earlier idea is in `design/trail-signs/`)
 - **Every release:** raise the number in `CACHE` in `app/sw.js`, or phones keep the old version.
 - Refresh the map data: `tools/build.py` (pistes, lifts, places) and `tools/basemap.py` (land, roads, terrain); each says at the top what it needs.
 

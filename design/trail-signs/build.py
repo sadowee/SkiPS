@@ -1,4 +1,4 @@
-"""Builds the mock-up screens: python3 design/build.py -> design/look/*.html (index.html shows them side by side)."""
+"""Builds the mock-up screens: python3 design/trail-signs/build.py -> design/trail-signs/look/*.html (index.html shows them side by side)."""
 import json, math, re
 from pathlib import Path
 from maps import *
@@ -88,34 +88,4 @@ out = HERE / 'look'; out.mkdir(exist_ok=True)
 FONT = 'https://fonts.googleapis.com/css2?family=Piazzolla:wght@500;800;900&family=Alegreya+Sans:wght@500;700;900&display=swap'  # the app will need its own copy to work offline
 for n, (t, b) in SCREENS.items(): (out / f'{n}.html').write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{t}</title><link rel="stylesheet" href="{FONT}"><style>body{{margin:0}}{CSS}</style>{b}</html>')
 (out / 'index.html').write_text('<!doctype html><title>SkiPS screens</title><body style="margin:0;padding:24px;display:grid;grid-template-columns:repeat(6,390px);gap:24px;background:#8D99AB">' + ''.join(f'<iframe title="{t}" src="{n}.html" width="{W}" height="{H}" style="border:0;flex:none"></iframe>' for n, (t, _) in SCREENS.items()))
-if __name__ == '__main__':
-    print(*SCREENS)
-    # Claude Design canvas: python3 design/build.py <folder>
-    import sys
-    if len(sys.argv) > 1:
-        to = Path(sys.argv[1]); css, font = CSS, FONT
-        for n, (t, b) in SCREENS.items(): (to / f'{n}.dc.html').write_text(f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>{t}</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
-<link rel="stylesheet" href="{font}">
-<style>body{{margin:0}}
-{css}</style>
-</helmet>
-{b}
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":{W},"height":{H}}}}}'>
-class Component extends DCLogic {{ renderVals() {{ return {{}}; }} }}
-</script>
-</body>
-</html>
-""")
-        c = json.load(open(to / 'canvas.json')); c['title'] = 'SkiPS design'; c['order'] = [f'{n}.dc.html' for n in SCREENS]
-        c['boards'] = {f'{n}.dc.html': {'x': i % 6 * 470, 'y': i // 6 * 960, 'w': W, 'h': H, 'title': t, 'radius': 0, 'is_interactive': True} for i, (n, (t, _)) in enumerate(SCREENS.items())}
-        json.dump(c, open(to / 'canvas.json', 'w'))
+if __name__ == '__main__': print(*SCREENS)
