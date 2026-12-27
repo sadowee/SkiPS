@@ -2,7 +2,7 @@
 
 A static, installable phone web app for skiing in Alta Badia. Search a piste, lift, village or hut, see the route, press Start, and follow an arrow that moves with you and turns when you turn. It works offline after the first load. The user called version 1 ugly and cheap: polish matters as much as function.
 
-**The design is code.** Run `python3 design/build.py`, then open `design/look/index.html` (five screens). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
+**The design is code.** Run `python3 design/build.py`, then open `design/look/index.html` (five screens, light on top, dark below). `design/ui.css` is the finished stylesheet: copy it to `app/style.css` and add only what real states need, as new rules in the same style. `design/build.py` shows the markup for every component; `design/maps.py` holds the map colours, widths, markers and the `profile()` chart. Icons are symbols in `app/icons.svg`.
 
 What makes it SkiPS, so never water it down:
 - Shape carries meaning. A circle is only ever a piste sign with its number; lifts are navy rounded squares, huts timber, walking grey.
@@ -11,6 +11,7 @@ What makes it SkiPS, so never water it down:
 - Steps are one continuous line in the colours you will ski.
 - Blue `#1357F5` means you and your route. Red is a piste or the destination, never a button.
 - Mona Sans only: wide and heavy for big numbers, slightly narrow for distances and map labels. No tabular figures (their zeros are slashed).
+- Light and dark are equals. `data-theme="light|dark"` on `<html>` switches the CSS tokens; `LIGHT` and `DARK` in `design/maps.py` are the matching map colours. Black runs get a light outline in the dark, on the map and in the panels.
 - No grey icon circles, no floating pills, no hairline between list rows.
 
 ## Rules for everyone
@@ -34,11 +35,12 @@ A route is `{sec, metres, line: [[lat, lon, ele, metresAlong]], steps: [{type: '
 
 ### `app/map.js` (map coder)
 ```js
-export async function createMap(element, data)  // resolves when the first frame is drawn; rejects if WebGL is missing
+export async function createMap(element, data, {dark})  // resolves when the first frame is drawn; rejects if WebGL is missing
 // returns:
 {
   onPick(fn),              // fn(item) when a piste, lift or place (raw data.json object) is tapped
   onPan(fn),               // fn() when the user drags, rotates or pinches: following stops by itself
+  setTheme(dark),          // recolours in place: camera, route, markers and following carry on
   setPadding({top, bottom}),  // px covered by panels
   home(),                  // the whole ski area
   showItem(item | null),   // pin and highlight, fly there
@@ -72,3 +74,4 @@ export function createTrip({graph, route, to, avoidBlack})
 
 ### `app/index.html`, `style.css`, `app.js`, `sw.js`, `manifest.webmanifest` (screens coder)
 Everything the user sees except the map itself, and the wiring between the modules.
+Dark mode: until the user chooses, follow the phone (`prefers-color-scheme`, live). The moon/sun button on the explore screen switches it and the choice is remembered (localStorage in try/catch). Set `data-theme` in a tiny inline script in `<head>` so the page never flashes the wrong colours, keep `<meta name="theme-color">` in step, and call `map.setTheme(dark)`.

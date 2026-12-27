@@ -7,9 +7,15 @@ APP = Path(__file__).parent.parent / 'app'
 D = json.load(open(APP / 'data.json')); G = json.load(open(APP / 'basemap.geojson'))['features']
 W, H = 390, 844
 KY = 111320; KX = KY * math.cos(math.radians(46.56))
-LAND, WOOD, ROCK, TOWN, WATER = '#F7F9FC', '#D3E4DA', '#E9EDF3', '#ECEAEA', '#A8D0F0'
-PC = {'easy': '#1766E8', 'intermediate': '#CE2B26', 'advanced': '#15181E'}
-PALE = {'easy': '#A8C8F6', 'intermediate': '#EDB0AD', 'advanced': '#A5ADB9'}
+LEVELS = ('easy', 'intermediate', 'advanced')
+# case: outline of runs and lifts; rim: outline of black runs; steep, sunny: shaded and lit slopes; route is (outline, edge, core)
+LIGHT = dict(land='#F7F9FC', wood='#D3E4DA', rock='#E9EDF3', town='#ECEAEA', water='#A8D0F0', building='#D3D3DA', road='#fff', roadedge='#CDD5E0', main='#FBE3A2', mainedge='#E3C677',
+    runs=('#1766E8', '#CE2B26', '#15181E'), pale=('#A8C8F6', '#EDB0AD', '#A5ADB9'), case='#fff', rim='#fff', palerim='#fff', lift='#1C2F4D', palelift='#7B879B', ink='#0F1C30', tile='#1C2F4D', label='#1C2F4D',
+    steep=(58, 92, 148), sunny=(255, 255, 255), glow=1, route=('#fff', '#0A35A8', '#1357F5'), past='#A9B5C6', sky=('#BFDCF5', '#E3EFFA', '#EDF4FB'))
+DARK = dict(land='#1D2A40', wood='#1A3540', rock='#26334A', town='#29344A', water='#2A5C8C', building='#3A4A66', road='#40526F', roadedge='#18233A', main='#8A7440', mainedge='#18233A',
+    runs=('#4C92FF', '#FF5F55', '#080B10'), pale=('#35578C', '#7C444B', '#111827'), case='#111B2D', rim='#DCE6F3', palerim='#64748E', lift='#C4D2E8', palelift='#6B7F9F', ink='#F2F6FC', tile='#40587F', label='#D3DFF0',
+    steep=(4, 9, 20), sunny=(150, 185, 240), glow=.38, route=('#0B1424', '#A9C6FF', '#3F7DFF'), past='#5F7392', sky=('#0A1222', '#14203A', '#1D2A40'))
+T = dict(LIGHT)
 
 def flat(lat, lon, scale):
     f = lambda p: ((p[1] - lon) * KX * scale + W / 2, (lat - p[0]) * KY * scale + H / 2, 1)
@@ -49,8 +55,8 @@ def shade(f, strength=1):
     ok = np.isfinite(px) & np.isfinite(py); ix = np.clip(np.nan_to_num(px), 0, light.shape[1] - 2); iy = np.clip(np.nan_to_num(py), 0, light.shape[0] - 2)
     i, j = ix.astype(int), iy.astype(int); u, v = ix - i, iy - j
     s = (light[j, i] * (1 - u) + light[j, i + 1] * u) * (1 - v) + (light[j + 1, i] * (1 - u) + light[j + 1, i + 1] * u) * v
-    dark = np.clip((.63 - s) * .42, 0, .24) * strength; glow = np.clip((s - .63) * .8, 0, .5) * strength
-    im = np.zeros(s.shape + (4,), np.uint8); im[..., :3] = np.where((dark > glow)[..., None], (58, 92, 148), (255, 255, 255)); im[..., 3] = np.where(ok, np.maximum(dark, glow), 0) * 255
+    dark = np.clip((.63 - s) * .42, 0, .24) * strength * (1.7 if T['glow'] < 1 else 1); glow = np.clip((s - .63) * .8, 0, .5) * strength * T['glow']
+    im = np.zeros(s.shape + (4,), np.uint8); im[..., :3] = np.where((dark > glow)[..., None], T['steep'], T['sunny']); im[..., 3] = np.where(ok, np.maximum(dark, glow), 0) * 255
     out = io.BytesIO(); Image.fromarray(im).save(out, 'webp', quality=72)
     return f'<image width="{W}" height="{H}" preserveAspectRatio="none" href="data:image/webp;base64,{base64.b64encode(out.getvalue()).decode()}"/>'
 
@@ -94,7 +100,7 @@ def ribbon(pts, f, width):
 
 J = 'fill="none" stroke-linejoin="round" stroke-linecap="round"'
 def basemap(f, tilted=False, pale=False, s=1.0):
-    o = [f'<rect width="{W}" height="{H}" fill="{LAND}"/>']; kind = lambda k: [x for x in G if x['properties']['k'] == k]
+    o = [f'<rect width="{W}" height="{H}" fill="{T['land']}"/>']; kind = lambda k: [x for x in G if x['properties']['k'] == k]
     def areas(k):
         d = ''
         for x in kind(k):
@@ -102,37 +108,37 @@ def basemap(f, tilted=False, pale=False, s=1.0):
             for poly in g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]:
                 for r in poly: d += path([c[::-1] for c in r], f, True)
         return d
-    for k, c in (('rock', ROCK), ('wood', WOOD), ('town', TOWN), ('water', WATER)): o.append(f'<path fill-rule="evenodd" fill="{c}" d="{areas(k)}"/>')
+    for k, c in (('rock', T['rock']), ('wood', T['wood']), ('town', T['town']), ('water', T['water'])): o.append(f'<path fill-rule="evenodd" fill="{c}" d="{areas(k)}"/>')
     o.append(shade(f, .8 if tilted else 1))
     lines = lambda k, c=None: ''.join(path([q[::-1] for q in x['geometry']['coordinates']], f) for x in kind(k) if c is None or x['properties'].get('c') == c)
-    o.append(f'<path {J} stroke="{WATER}" stroke-width="{1.4 * s}" d="{lines("stream")}"/>')
+    o.append(f'<path {J} stroke="{T['water']}" stroke-width="{1.4 * s}" d="{lines("stream")}"/>')
     b = ''.join(path([c[::-1] for c in x['geometry']['coordinates'][0]], f, True, .3) for x in kind('building') if x['geometry']['type'] == 'Polygon')
-    o.append(f'<path fill="#D3D3DA" d="{b}"/>')
-    for c, wd, col in ((3, .9, '#fff'), (2, 2.2, '#fff'), (1, 4, '#FBE3A2')):
-        d = lines('road', c); edge = '#E3C677' if c == 1 else '#CDD5E0'
+    o.append(f'<path fill="{T['building']}" d="{b}"/>')
+    for c, wd, col in ((3, .9, T['road']), (2, 2.2, T['road']), (1, 4, T['main'])):
+        d = lines('road', c); edge = T['mainedge'] if c == 1 else T['roadedge']
         o.append((f'<path {J} stroke="{edge}" stroke-width="{(wd + 1.2) * s}" d="{d}"/>' if c < 3 else '') + f'<path {J} stroke="{col}" stroke-width="{wd * s}" d="{d}"/>')
-    pal = PALE if pale else PC; runs = [p for p in D['pistes'] if not p.get('area')]
+    pal = dict(zip(LEVELS, T['pale' if pale else 'runs'])); rim = T['palerim' if pale else 'rim']; case = lambda lv: rim if lv == 'advanced' else T['case']; runs = [p for p in D['pistes'] if not p.get('area')]
     if tilted:
         for lv, col in pal.items():
             ps = [dens(p['line']) for p in runs if p['level'] == lv]
-            o.append(f'<path fill="#fff" d="{"".join(ribbon(p, f, 12) for p in ps)}"/><path fill="{col}" d="{"".join(ribbon(p, f, 7) for p in ps)}"/>')
+            o.append(f'<path fill="{case(lv)}" d="{"".join(ribbon(p, f, 12 if case(lv) == T["case"] else 10) for p in ps)}"/><path fill="{col}" d="{"".join(ribbon(p, f, 7) for p in ps)}"/>')
     else:
         d = {lv: ''.join(path(p['line'], f) for p in runs if p['level'] == lv) for lv in pal}
-        o.append(f'<path {J} stroke="#fff" stroke-width="7" d="{"".join(d.values())}"/>')
+        for lv in pal: o.append(f'<path {J} stroke="{case(lv)}" stroke-width="{7 if case(lv) == T["case"] else 6}" d="{d[lv]}"/>')
         for lv, col in pal.items(): o.append(f'<path {J} stroke="{col}" stroke-width="4" d="{d[lv]}"/>')
-    d = ''.join(path(dens(l['line'], 60), f) for l in D['lifts']); lc = '#7B879B' if pale else '#1C2F4D'
-    o.append(f'<path {J} stroke="#fff" stroke-width="{3.6 * s}" opacity=".85" d="{d}"/><path {J} stroke="{lc}" stroke-width="{1.6 * s}" d="{d}"/>')
+    d = ''.join(path(dens(l['line'], 60), f) for l in D['lifts']); lc = T['palelift' if pale else 'lift']
+    o.append(f'<path {J} stroke="{T['case']}" stroke-width="{3.6 * s}" opacity=".85" d="{d}"/><path {J} stroke="{lc}" stroke-width="{1.6 * s}" d="{d}"/>')
     for l in D['lifts']:
         for e in (l['line'][0], l['line'][-1]):
             p = f(e)
-            if p and -9 < p[0] < W + 9 and 0 < p[1] < H: o.append(f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{2.8 * s * min(p[2], 1.6):.1f}" fill="#fff" stroke="{lc}" stroke-width="{1.5 * s}"/>')
+            if p and -9 < p[0] < W + 9 and 0 < p[1] < H: o.append(f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{2.8 * s * min(p[2], 1.6):.1f}" fill="{T['case']}" stroke="{lc}" stroke-width="{1.5 * s}"/>')
     return o
 
-def text(x, y, t, size=12, col='#0F1C30', weight=640, anchor='middle'):
-    return f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="{anchor}" font-size="{size}" font-weight="{weight}" style="font-stretch:90%;letter-spacing:-.01em" fill="{col}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{html.escape(t)}</text>'
+def text(x, y, t, size=12, col=None, weight=640, anchor='middle'):
+    return f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="{anchor}" font-size="{size}" font-weight="{weight}" style="font-stretch:90%;letter-spacing:-.01em" fill="{col or T['ink']}" stroke="{T['case']}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{html.escape(t)}</text>'
 def use(i, x, y, s, col='#fff'): return f'<use href="#{i}" x="{x:.1f}" y="{y:.1f}" width="{s}" height="{s}" fill="{col}" color="{col}"/>'
-def station(x, y, icon, col='#1C2F4D'): return f'<rect x="{x - 12:.0f}" y="{y - 12:.0f}" width="24" height="24" rx="7.5" fill="{col}" stroke="#fff" stroke-width="2"/>' + use(icon, x - 8, y - 8, 16)
-def disc(x, y, ref, lv): return f'<circle cx="{x:.0f}" cy="{y:.0f}" r="11" fill="{PC[lv]}" stroke="#fff" stroke-width="2"/><text x="{x:.0f}" y="{y + 4:.0f}" text-anchor="middle" font-size="{11.5 if len(ref) < 3 else 9.5}" font-weight="780" style="font-stretch:85%" fill="#fff">{ref}</text>'
+def station(x, y, icon): return f'<rect x="{x - 12:.0f}" y="{y - 12:.0f}" width="24" height="24" rx="7.5" fill="{T['tile']}" stroke="#fff" stroke-width="2"/>' + use(icon, x - 8, y - 8, 16)
+def disc(x, y, ref, lv): return f'<circle cx="{x:.0f}" cy="{y:.0f}" r="11" fill="{dict(zip(LEVELS, ('var(--blue)', 'var(--red)', 'var(--black)')))[lv]}" stroke="#fff" stroke-width="2"/><text x="{x:.0f}" y="{y + 4:.0f}" text-anchor="middle" font-size="{11.5 if len(ref) < 3 else 9.5}" font-weight="780" style="font-stretch:85%" fill="#fff">{ref}</text>'
 def pin(x, y): return f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="7" ry="3" fill="#0F1C30" opacity=".25"/><path d="M{x:.0f} {y:.0f}c-3-10-15-15-15-28a15 15 0 0 1 30 0c0 13-12 18-15 28z" fill="#CE2B26" stroke="#fff" stroke-width="2"/><circle cx="{x:.0f}" cy="{y - 28:.0f}" r="5.5" fill="#fff"/>'
 def svg(o, label): return f'<svg role="img" aria-label="{label}" width="{W}" height="{H}" viewBox="0 0 {W} {H}" style="position:absolute;inset:0;font-family:inherit">{"".join(o)}</svg>'
 
@@ -140,12 +146,13 @@ def profile(route, w, h, at=None):
     """Climb and descent of the whole route, coloured by leg; with `at`, the part behind you fades."""
     L = route['line']; top, low = max(p[2] for p in L), min(p[2] for p in L); X = lambda m: 3 + m / route['metres'] * (w - 6); Y = lambda e: 5 + (top - e) / (top - low) * (h - 10)
     o = []; pts = [(X(p[3]), Y(p[2])) for p in L]
-    o.append(f'<path d="M3 {h}L{"L".join(f"{x:.1f} {y:.1f}" for x, y in pts)}L{w - 3} {h}Z" fill="#EDF1F6"/>')
+    o.append(f'<path d="M3 {h}L{"L".join(f"{x:.1f} {y:.1f}" for x, y in pts)}L{w - 3} {h}Z" class="ground"/>')
     for s in route['steps']:
         q = [(X(p[3]), Y(p[2])) for p in L if s['from'] - 1 <= p[3] <= s['to'] + 1]; d = 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in q)
-        col = PC.get(s.get('level'), '#1C2F4D' if s['type'] == 'lift' else '#8E9BB0'); dash = ' stroke-dasharray=".1 7"' if s['type'] == 'walk' else ' stroke-dasharray="7 6"' if s['type'] == 'lift' else ''
-        o.append(f'<path {J} stroke="{col}" stroke-width="4.5"{dash} d="{d}"/>')
+        cls = s.get('level') or {'lift': 'cable', 'walk': 'walk'}[s['type']]; dash = ' stroke-dasharray=".1 7"' if s['type'] == 'walk' else ' stroke-dasharray="7 6"' if s['type'] == 'lift' else ''
+        if cls == 'advanced': o.append(f'<path {J} class="rim" stroke-width="7.5" d="{d}"/>')
+        o.append(f'<path {J} class="{cls}" stroke-width="4.5"{dash} d="{d}"/>')
     if at is not None:
         i = next(k for k, p in enumerate(L) if p[3] >= at); x, y = X(at), Y(L[i][2])
-        o.append(f'<rect width="{x:.1f}" height="{h}" fill="#fff" opacity=".68"/><circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#1357F5" stroke="#fff" stroke-width="3"/>')
+        o.append(f'<rect width="{x:.1f}" height="{h}" class="past"/><circle cx="{x:.1f}" cy="{y:.1f}" r="8" class="you" stroke-width="3"/>')
     return f'<svg class="profile" role="img" aria-label="Climbs and descents along the way" viewBox="0 0 {w} {h}">{"".join(o)}</svg>'
