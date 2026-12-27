@@ -1,4 +1,4 @@
-"""Turn OpenStreetMap and elevation files into app/data.json and app/relief.jpg.
+"""Turn OpenStreetMap and elevation files into app/data.json.
 
 Usage: python3 tools/build.py <slopes.json> <context.json> <elevation tile folder>
 Inputs: Overpass API JSON ("out geom") and AWS "terrarium" zoom-13 tiles named x-y.png.
@@ -6,7 +6,7 @@ Inputs: Overpass API JSON ("out geom") and AWS "terrarium" zoom-13 tiles named x
 import json, math, re, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 slopes, context, dem = map(Path, sys.argv[1:4])
 out = Path(__file__).resolve().parent.parent / "app"
@@ -30,18 +30,6 @@ def ele(lat, lon):
 
 def corner(x, y):
     return [math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / 2 ** Z)))), x / 2 ** Z * 360 - 180]
-
-# --- shaded relief, drawn as snow ---
-cell = 40075017 * math.cos(math.radians(46.56)) / 2 ** Z / 256
-gy, gx = np.gradient(H, cell)
-nz = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1)
-light = np.clip((gx * .5 + gy * .5 + .707) * nz, 0, 1)  # sun from the north-west, the map convention
-valley = np.clip((1900 - H) / 700, 0, 1)[..., None]
-snow, shade, low = (np.array(c, float) for c in ((250, 252, 255), (120, 146, 184), (206, 219, 205)))
-t = np.clip(light / .8, 0, 1)[..., None] ** .8
-rgb = (shade + (snow - shade) * t) * (1 - valley * .55) + low * (.55 + .45 * t) * valley * .55
-img = Image.fromarray(np.clip(rgb, 0, 255).astype("uint8")).resize((2048, 2048), Image.BICUBIC).filter(ImageFilter.GaussianBlur(.8))
-img.save(out / "relief.jpg", quality=78, optimize=True)
 
 # --- pistes and lifts ---
 def metres(a, b):
