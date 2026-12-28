@@ -152,19 +152,19 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .screen>*{pointer-events:auto;transition:transform .38s var(--ease),height .38s var(--ease)}
 .screen[inert]{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .screen[inert]>*{pointer-events:none}
-.screen[inert] :is(.ends,.next,.note){transform:translateY(-24px)}
+.screen[inert] :is(.ends,.next,.note,.valley){transform:translateY(-24px)}
 .screen[inert] :is(.sheet,.dock){transform:translateY(60%)}
-.screen[inert] .search{transform:translateY(32px)}
+.screen[inert] :is(.search,.board){transform:translateY(32px)}
 .screen[inert] :is(.stack,.speed,.run,.recentre){transform:scale(.92)}
 
 /* press and focus */
-.app :is(.hit,.kinds button,.stack button,.end,.back,.field button,.opt,.grab):active{background-color:var(--fill)}
+.app :is(.hit,.kinds button,.stack button,.end,.back,.field button,.opt,.grab,.valley,.board button):active{background-color:var(--fill)}
 .app :is(.go,.stop,.pause):active{filter:brightness(1.15)}
-.app :is(.hit,.stack button,.end,.back):focus-visible{outline-offset:-3px}
+.app :is(.hit,.stack button,.end,.back,.board button):focus-visible{outline-offset:-3px}
 .app .field input:focus-visible{outline:none}
 .app button:disabled{opacity:.4;cursor:default}
 
-.note{position:absolute;left:12px;right:12px;top:max(12px,calc(var(--sat) + 8px));border-radius:4px;background:var(--snow);box-shadow:var(--cast);padding:14px 16px;font-weight:700}
+.note{position:absolute;left:12px;right:12px;top:calc(max(52px,var(--sat) + 8px) + 76px);border-radius:4px;background:var(--snow);box-shadow:var(--cast);padding:14px 16px;font-weight:700}
 .note:empty{display:none}
 
 .hits{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 16px)}
@@ -174,7 +174,8 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .field input::placeholder{color:var(--slate);opacity:1}
 
 /* sheet: peek, full, or just a sentence */
-.sheet{height:min(476px,60%);overflow:hidden}
+.sheet{height:min(var(--peek,476px),60%);overflow:hidden}
+.sheet.tall{--peek:500px}
 .sheet.full{height:calc(100% - var(--sheet-top,154px))}
 .sheet.short{height:auto;padding-top:12px;padding-bottom:max(30px,calc(var(--sab) + 8px))}
 .sheet.drag{transition:none}
@@ -218,9 +219,56 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .arrive .sub{overflow-wrap:anywhere}
 .arrive .profile{margin-top:8px}
 
+/* closed: the sign loses its colour and is struck through, so it never reads as a piste colour */
+.shut.sign,.shut.tile{background:var(--snow);color:var(--slate);box-shadow:inset 0 0 0 2px var(--slate);position:relative}
+.shut.sign::after,.shut.tile::after{content:"";position:absolute;left:12%;right:12%;top:calc(50% - 1px);height:2px;background:var(--slate);transform:rotate(-45deg)}
+.hit.shut .n,.hit.shut .n b{color:var(--slate)}.hit.shut .d{color:var(--ink)}
+
+/* where you are, and how much of it is running */
+.valley{position:absolute;left:12px;top:max(52px,calc(var(--sat) + 8px));max-width:calc(100% - 24px);min-height:64px;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;background:var(--snow);box-shadow:var(--cast);text-align:left}
+.valley>span:first-child{min-width:0}.valley .sub{display:block}
+.valley .i{width:20px;height:20px;color:var(--slate)}
+
+/* the board at the valley station */
+.board{position:absolute;inset:0;background:var(--snow);display:flex;flex-direction:column;padding-top:max(48px,calc(var(--sat) + 8px))}
+.board header{display:flex;align-items:center;height:56px;flex:none;padding-right:16px}
+.board header button{width:52px;height:56px;display:grid;place-items:center}
+.board h1{font-size:24px}
+.board .when{padding:0 16px 10px;color:var(--slate);font-size:15px}
+.board .fail{padding:0 16px 12px;font-weight:700}.fail:empty{display:none}
+.line{display:grid;grid-template-columns:1fr 58px 72px 64px;align-items:center}
+.heads{padding-left:16px;height:32px;flex:none;background:var(--lift);color:#fff;font:700 15px/1 var(--neg)}
+.heads span+span{text-align:right}.heads span:last-child{text-align:center}
+.heads.unknown span:nth-child(2),.heads.unknown span:nth-child(3){visibility:hidden}
+.boardlist{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 16px)}
+.board h2{padding:14px 16px 4px;font-size:15px;font-weight:700;color:var(--slate)}
+.row{position:relative}
+.board .line.row{min-height:54px;padding-left:16px;box-shadow:inset 0 -1px var(--line)}
+.row .name{text-align:left;font-weight:700;line-height:1.15;align-self:stretch;border-radius:0;padding:6px 4px 6px 0;min-width:0;overflow-wrap:anywhere}
+.row .num{text-align:right;font-weight:700;white-space:nowrap}.row .num small{font-size:15px;font-weight:400;color:var(--slate)}
+.row .keep{width:64px;height:52px;display:grid;place-items:center}
+.row .kept{color:var(--slate)}
+.row.here{background:var(--fill)}.row.here::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--go)}
+.ring{width:26px;height:26px;border-radius:50%;background:radial-gradient(closest-side,var(--snow) 72%,transparent 74%),conic-gradient(var(--go) var(--p,0%),var(--line) 0)}
+.row.here .ring{background:radial-gradient(closest-side,var(--fill) 72%,transparent 74%),conic-gradient(var(--go) var(--p,0%),var(--line) 0)}
+.ask{position:fixed;inset:auto 0 0;width:100%;max-width:400px;margin:0 auto;border:0;padding:20px 16px max(30px,calc(var(--sab) + 8px));background:var(--snow);color:var(--ink);box-shadow:var(--cast);pointer-events:auto}
+.ask::backdrop{background:rgba(16,28,51,.45)}
+.ask p{margin:0 0 16px;font-weight:700}
+
+.opts{margin-top:4px}.opts .opt{min-height:52px}.opts .opt+.opt{box-shadow:inset 0 1px var(--line)}
+.seen{color:var(--slate);font-size:15px;padding-top:8px}
+/* at rest the longer sheet ends at the time of the status; the steps come with a pull */
+@media (max-width:759px){.sheet.tall:not(.full,.drag) .legs{visibility:hidden}}
+.stuck{padding:22px 16px max(30px,calc(var(--sab) + 8px))}
+.stuck .why{display:flex;gap:16px;align-items:center}.stuck h1{font-size:24px;line-height:1.1;min-width:0;overflow-wrap:anywhere}
+.stuck p.t{margin:12px 0 18px}.stuck .stop{width:100%;height:56px;margin-top:10px}
+
 /* wide screens: the panels are a column on the left */
 @media (min-width:760px){
-  .ends,.next,.dock,.sheet,.search,.note{right:auto;width:400px}
+  .ends,.next,.dock,.sheet,.search,.board,.note{right:auto;width:400px}
+  .valley{left:412px;top:12px;max-width:calc(100% - 424px)}
+  .note{top:88px}
+  .board{box-shadow:var(--cast)}
   .note{width:376px}
   .search{box-shadow:var(--cast)}
   .speed,.run{left:412px}
@@ -230,12 +278,12 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
   .sheet.short{height:auto}
   .sheet.all{height:100%;border-radius:0}
   .grab{visibility:hidden}
-  .screen[inert] .search{transform:translateX(-40px)}
+  .screen[inert] :is(.search,.board){transform:translateX(-40px)}
 }
 /* short phones: give the map and the steps a little more room */
 @media (max-height:700px) and (max-width:759px){
   .ends{padding-top:max(16px,calc(var(--sat) + 4px))}
-  .sheet{height:min(476px,64%)}
+  .sheet{height:min(var(--peek,476px),64%)}
   .chain{margin-top:9px}
   .arrive{padding-top:14px}
   .tally{margin:10px 0 14px}
