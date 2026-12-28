@@ -372,7 +372,7 @@ export async function createMap(element_, data, { dark = false, valley } = {}) {
 
   const lines = data.pistes.map((p, i) => ({ p, i })).filter(x => !x.p.area)
   const signName = p => p.ref && `sign-${grade(p.level)}-${p.ref}`
-  const liftIcon = kind => kind === 'gondola' || kind === 'cable_car' ? 'gondola' : kind === 'chair_lift' ? 'chair' : 'drag'
+  const liftIcon = kind => ['gondola', 'cable_car', 'funicular', 'mixed_lift'].includes(kind) ? 'gondola' : kind === 'chair_lift' ? 'chair' : 'drag'
   const isShut = o => closed.has(o.id) && { shut: true }
   const pisteData = () => collection(lines.map(({ p, i }) => feature('LineString', p.line.map(ll), { i, g: grade(p.level), ...isShut(p), ...(p.name && { name: p.name }), ...(p.ref && (closed.has(p.id) ? { shutSign: `shut-sign-${p.ref}` } : { sign: signName(p) })) })))
   const areaData = () => collection(data.pistes.map((p, i) => p.area && feature('Polygon', [p.line.map(ll)], { i, g: grade(p.level), ...isShut(p) })).filter(Boolean))

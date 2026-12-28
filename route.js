@@ -104,7 +104,10 @@ export function pointsFor(graph, item) {
 export function findRoute(graph, from, to, { avoidBlack = false, closed } = {}) {
   const { nodes, edges, ways, owner } = graph, heap = [], prev = new Array(nodes.length)
   const best = new Float64Array(nodes.length).fill(Infinity)
-  const shut = closed?.size ? ways.map(w => closed.has(w.id)) : null
+  // A fun slope is no way through: only one the route starts or ends on is used, told by the nearest point of each end.
+  const park = w => `${w.v}|${w.name ?? w.id}`
+  const mine = new Set([from, to].filter(l => l.length).map(l => park(ways[owner[l.reduce((a, b) => b.sec < a.sec ? b : a).node]])))
+  const shut = closed?.size || ways.some(w => w.park) ? ways.map(w => closed?.has(w.id) || (w.park && !mine.has(park(w)))) : null
   const push = e => {
     let i = heap.push(e) - 1
     while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p }
@@ -146,7 +149,7 @@ export function findRoute(graph, from, to, { avoidBlack = false, closed } = {}) 
   return describe(nodes, hops, start, total, from.find(f => f.node === start), to.find(t => t.node === end))
 }
 
-const sameWay = (a, b) => a.type === b.type && a.name === b.name && (a.name || a.ref === b.ref) && a.level === b.level && (a.type !== 'lift' || a.id === b.id)
+const sameWay = (a, b) => a.type === b.type && a.name === b.name && (a.name || a.ref === b.ref) && a.level === b.level && a.park === b.park && (a.type !== 'lift' || a.id === b.id)
 
 // Metres skied on each way a step covers, the ways in the order they are travelled.
 function join(step, on) {
@@ -178,7 +181,7 @@ function describe(nodes, hops, start, sec, first, last) {
     for (const p of e.line?.slice(1) ?? [nodes[e.to]]) { at += metres(line.at(-1), p); line.push([p[0], p[1], p[2], at]) }
     const w = e.way
     if (w?.level) levels.add(w.level)
-    const s = { type: w?.type ?? 'walk', id: w?.id, on: new Map(w ? [[w.id, at - from]] : []), name: w?.name, ref: w?.ref, level: w?.level, kind: w?.kind, down: e.down, from, to: at, sec: e.sec }
+    const s = { type: w?.type ?? 'walk', id: w?.id, on: new Map(w ? [[w.id, at - from]] : []), name: w?.name, ref: w?.ref, level: w?.level, park: w?.park, kind: w?.kind, down: e.down, from, to: at, sec: e.sec }
     const last = steps.at(-1)
     if (last && sameWay(last, s)) { last.to = at; last.sec += s.sec; join(last, s.on) } else steps.push(s)
   }

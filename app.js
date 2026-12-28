@@ -3,12 +3,9 @@ import { buildGraph, findRoute, firstClosed, isUnknown, metres, pointsFor } from
 import { chooseHeading, createPosition, playRoute } from './position.js'
 import { createTrip } from './trip.js'
 import { createStatus, unknownNote } from './status.js'
+import { CLS, LEVEL, LIFT, PLACE, buildIndex, cap, liftKind, pisteKey, search as find, title, valleyName, plain } from './search.js'
 
 const $ = id => document.getElementById(id)
-const CLS = { novice: 'easy', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'advanced' }
-const LEVEL = { easy: 'blue', intermediate: 'red', advanced: 'black' }
-const LIFT = { gondola: ['gondola', 'Gondola'], cable_car: ['gondola', 'Cable car'], chair_lift: ['chair', 'Chairlift'], platter: ['drag', 'Drag lift'], drag_lift: ['drag', 'Drag lift'], magic_carpet: ['drag', 'Moving carpet'] }
-const PLACE = { village: ['quiet', 'town', 'Village'], hamlet: ['quiet', 'town', 'Hamlet'], pass: ['quiet', 'peak', 'Mountain pass'], hut: ['hut', 'hut', 'Mountain hut'], food: ['hut', 'hut', 'Food and drink'] }
 const ME = { name: 'My location', me: true }
 
 const data = await (await fetch('data.json')).json()
@@ -26,7 +23,6 @@ function icon(name) {
 }
 // Only touch text that changes, so screen readers don't repeat it on every GPS reading.
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text }
-const cap = s => s[0].toUpperCase() + s.slice(1)
 const dist = m => m < 995 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`
 const clock = sec => new Date(Date.now() + sec * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const mins = sec => Math.max(1, Math.round(sec / 60))
@@ -37,12 +33,9 @@ function number(node, parts) {
 }
 
 // ---------- names ----------
-const liftKind = w => LIFT[w.kind]
-const title = w => w.me ? 'Your location'
-  : w.name ?? (w.kind in LIFT ? liftKind(w)[1] : w.ref ? `Piste ${w.ref}` : w.level ? `Unnamed ${LEVEL[CLS[w.level]]} piste` : 'Walk')
 // Lifts and pistes often share a name, so a lift always says which lift it is.
 const liftName = w => w.name ? `${w.name} ${liftKind(w)[1].toLowerCase()}` : liftKind(w)[1]
-const pisteName = w => w.name ?? (w.ref ? `Piste ${w.ref}` : 'Connecting piste')
+const pisteName = w => w.name ?? (w.ref ? `Piste ${w.ref}` : w.park ? 'Fun slope' : 'Connecting piste')
 
 function badge(w) {
   if (w.me) return el('span', 'tile quiet', icon('you'))
@@ -53,9 +46,7 @@ function badge(w) {
 }
 
 // ---------- valleys ----------
-const SHORT = { 1: 'Cortina d’Ampezzo', 7: '3 Peaks', 9: 'San Martino, Passo Rolle' }
 const valleys = new Map(data.valleys.map(v => [v.id, v]))
-const valleyName = v => SHORT[v.id] ?? v.name.replace(' / ', ', ')
 
 function cellOf([lat, lon]) {
   const n = 2 ** 12, y = Math.asinh(Math.tan(lat * Math.PI / 180))
@@ -118,44 +109,14 @@ const closedOn = (steps, closed) => {
 }
 
 // A piste is mapped in several pieces; it is closed when all of them are.
-const pisteKey = p => `${p.v}|${p.name ?? p.ref}|${p.level}`
 const allShut = ids => ids.length > 0 && ids.every(id => status.value?.closed.has(id))
 const piecesOf = w => w.level && (w.name || w.ref) ? data.pistes.filter(p => pisteKey(p) === pisteKey(w)).map(p => p.id) : w.id ? [w.id] : []
 
 // ---------- search index ----------
-const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ' ')
 const spot = w => w.at ?? w.line[0]
 
-function sub(w) {
-  const what = w.level ? `${cap(LEVEL[CLS[w.level]])} piste` : w.kind in LIFT ? liftKind(w)[1] : PLACE[w.kind]?.[2] ?? ''
-  const v = valleys.get(w.v)
-  return v ? `${what}, ${valleyName(v)}` : what
-}
-
 let index
-function items() {
-  if (index) return index
-  // A piste is mapped in several pieces: list it once, by the piece that starts highest.
-  const pistes = new Map()
-  for (const p of data.pistes) if (p.name || p.ref) {
-    const k = pisteKey(p), old = pistes.get(k)
-    if (!old) pistes.set(k, { top: p, ids: [p.id] })
-    else { old.ids.push(p.id); if (p.line[0][2] > old.top.line[0][2]) old.top = p }
-  }
-  const all = [
-    ...data.places.filter(p => pointsFor(graph(), p).length).map(item => ({ item, ids: [] })),
-    ...data.lifts.filter(l => l.name).map(item => ({ item, ids: [item.id] })),
-    ...[...pistes.values()].map(p => ({ item: p.top, ids: p.ids })),
-  ]
-  return index = all.map(({ item, ids }) => {
-    const name = title(item), about = sub(item)
-    return {
-      item, ids, name, about, id: `${name}|${item.level ?? item.kind}|${item.v}`, plainName: plain(name),
-      key: plain(`${name} ${item.alt ?? ''} ${item.ref ?? ''} ${about}`),
-      cat: item.level ? 'piste' : item.kind in LIFT ? 'lift' : item.kind === 'hut' || item.kind === 'food' ? 'hut' : 'place',
-    }
-  })
-}
+const items = () => index ??= buildIndex(data, data.places.filter(p => pointsFor(graph(), p).length))
 
 function bold(text, words) {
   const chars = [...text], p = chars.map(plain), flat = p.join(''), at = p.flatMap((s, i) => Array(s.length).fill(i)), on = new Set()
@@ -263,7 +224,7 @@ function results() {
   const far = i => metres(origin, spot(i.item))
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.kind === kind)
   const row = i => {
-    const alt = i.item.alt, byAlt = alt && words.length && words.some(w => !i.plainName.includes(w) && plain(alt).includes(w))
+    const alt = i.alt, byAlt = alt && words.length && words.some(w => !i.plainName.includes(w) && plain(alt).includes(w))
     const about = byAlt ? [`${i.about}, `, ...bold(alt, words)] : [i.about]
     const off = allShut(i.ids), mark = badge(i.item)
     if (off) mark.classList.add('shut')
@@ -281,10 +242,7 @@ function results() {
   const out = []
   if (field === 'from' && words.every(w => plain('my location your location').includes(w))) out.push(mine())
   if (words.length) {
-    const rank = i => i.plainName.startsWith(words[0]) ? 0 : i.plainName.includes(' ' + words[0]) ? 1 : i.plainName.includes(words[0]) ? 2 : 3
-    const found = inKind.filter(i => words.every(w => i.key.includes(w)))
-      .map(i => [i.item.v === valley.id ? 0 : 1, rank(i), far(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 40)
-    out.push(...found.map(f => row(f[3])))
+    out.push(...find(items(), $('q').value, { valley: valley.id, far, kind }).map(row))
   } else {
     const recent = load('skips-recent', []).map(id => inKind.find(i => i.id === id)).filter(Boolean)
     if (recent.length) out.push(el('h2', 'head', 'Recent'), ...recent.map(row))
@@ -420,7 +378,7 @@ function legs(r, at = -1) {
       small.textContent = `${liftKind(s)[1]}${s.down ? ' down' : ''}, about ${mins(s.sec)} min`
     } else {
       name.textContent = pisteName(s)
-      small.textContent = `${cap(LEVEL[cls])} piste`
+      small.textContent = s.park ? 'Fun slope' : `${cap(LEVEL[cls])} piste`
     }
     if (unknownStep(s)) small.textContent += ', status unknown'
     const mark = s.type === 'walk' ? el('span', 'tile quiet', icon('walk')) : shut(badge(s), s)
