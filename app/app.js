@@ -199,7 +199,8 @@ function render() {
     // What a pull on the sheet brings up.
     if (ready) openSearch()
   }
-  if (s === 'valleys' && was !== 'valleys') { $('fail').textContent = ''; board(); $('valleysback').focus() }
+  if (s === 'valleys' && was !== 'valleys') { $('fail').textContent = ''; board(); valleySheet.show('full'); $('valleysback').focus({ preventScroll: true }) }
+  else if (s !== 'valleys' && was === 'valleys') valleySheet.hide()
   if (s === 'search' && was !== 'search') openSearch()
   if (finding) {
     const want = s === 'search' ? 'full' : homeRest
@@ -275,9 +276,9 @@ function type() {
 }
 
 // ---------- the home and search sheet: low (the field), middle (and the three kinds), full (search) ----------
-let homeRest = 'middle', backing = false
-// One step back, once, however many ways ask for it. Cancel outlives search while the sheet slides down: a second tap would leave the app.
-const back = () => { if (shown === 'search' && !backing) { backing = true; history.back() } }
+let homeRest = 'middle', backing = false, steppedBack = -1000
+// One step back from search or the valleys, once, however many ways ask for it. Both outlive the step while sliding down: a second tap would leave the app.
+const back = () => { if ((shown === 'search' || shown === 'valleys') && !backing) { backing = true; steppedBack = performance.now(); history.back() } }
 const finder = createSheet($('finder'), {
   heights() {
     // Search opened from the preview has nothing to rest on: down is away.
@@ -297,6 +298,11 @@ const finder = createSheet($('finder'), {
       else { homeRest = stop; padding() }
     }
   },
+})
+// The valleys: one height. Pulled down, it is one step back.
+const valleySheet = createSheet($('board'), {
+  heights: () => ({ low: 0, full: Infinity }), scroller: $('boardlist'), fixed: wideScreen,
+  onSettle: stop => { if (stop !== 'full' && shown === 'valleys') back() },
 })
 $('pull').onclick = () => finder.to(finder.stop === 'low' ? 'middle' : finder.stop === 'middle' ? 'full' : homeRest)
 
@@ -889,7 +895,8 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { k
 $('q').oninput = results
 $('q').onkeydown = e => { if (e.key === 'Enter') $('hits').querySelector('button')?.click() }
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') back()
+  // A question on top closes by itself.
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) back()
   // Only a keyboard gets a ring round the field: a finger can see where it tapped.
   if (e.key === 'Tab') document.body.dataset.keys = ''
 })
@@ -906,7 +913,7 @@ $('avoidclosed').onchange = () => { anyway = false; save('skips-closed', $('avoi
 $('elsewhere').onclick = () => search('to')
 $('anyway').onclick = () => { anyway = true; plan(); $('start').focus() }
 $('valley').onclick = () => go('valleys')
-$('valleysback').onclick = () => history.back()
+$('valleysback').onclick = back
 $('start').onclick = start
 $('mine').onclick = () => {
   position.startCompass() // iPhones only allow this inside a tap
@@ -934,7 +941,7 @@ addEventListener('popstate', () => {
   backing = false
   const next = pending; pending = null; (next ?? render)()
 })
-addEventListener('resize', () => { padding(); sheet.update(false); finder.update(false); fade() })
+addEventListener('resize', () => { padding(); sheet.update(false); finder.update(false); valleySheet.update(false); fade() })
 // The keyboard covers the foot of the page without resizing it: the list gets that much more room to scroll.
 visualViewport?.addEventListener('resize', () => $('search').style.setProperty('--kb', `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`))
 // Buttons over the map sit above the bottom panel, whatever its height.
@@ -967,28 +974,30 @@ function pickValley(v) {
 
 function board() {
   const s = status.value, checked = s && day(s.checked)
-  set($('when'), !s ? 'What is open is not known yet.' : checked === 'today' ? `Open today, checked at ${time(s.checked)}` : `As of ${checked} at ${time(s.checked)}`)
-  $('boardhead').classList.toggle('unknown', !s)
+  set($('when'), !s ? 'What is open is not known yet.' : checked === 'today' ? `Open today, checked at ${time(s.checked)}` : `Open as of ${checked} at ${time(s.checked)}`)
   const sorted = [...data.valleys].sort((a, b) => metres(valley.at, a.at) - metres(valley.at, b.at))
   const near = sorted.filter(v => linked(valley.id, v.id)), rest = sorted.filter(v => !near.includes(v))
-  const count = (pair, what) => {
-    if (!pair) return el('span', 'num')
-    const n = el('span', 'num', `${pair[0]}`, el('small', '', `/${pair[1]}`))
-    n.setAttribute('role', 'img'); n.setAttribute('aria-label', `${pair[0]} of ${pair[1]} ${what} open`)
-    return n
-  }
   const row = v => {
-    const name = el('button', 'name', valleyName(v)), keep = el('button', 'keep')
+    const here = v === valley, n = s?.valleys.get(v.id), keep = el('button', 'keep')
+    const heading = el('span', 'n', valleyName(v)), title = el('span', 't', heading)
+    // Nothing official, no numbers: the map's own totals do not match the official ones.
+    if (n) title.append(el('span', 'sub', el('span', '', `${n.lifts[0]} of ${n.lifts[1]} lifts`), ' · ', el('span', '', `${n.pistes[0]} of ${n.pistes[1]} pistes`)))
+    const name = el('button', 'name', title)
+    if (here) {
+      const mark = el('span', 'mark', 'Selected')
+      mark.ariaHidden = 'true' // aria-current says it
+      heading.append(' ', mark)
+      name.setAttribute('aria-current', 'true')
+    }
     name.onclick = () => {
+      if (backing) return // already on the way out
       pickValley(v)
       pending = () => { render(); map.home(v) }
-      history.back()
+      back()
     }
-    if (v === valley) name.setAttribute('aria-current', 'true')
     keeps.set(v.id, keep)
     keep.onclick = () => saved.has(v.id) ? askRemove(v) : saving.has(v.id) || keepValley(v)
-    const n = s?.valleys.get(v.id)
-    return el('li', `line row${v === valley ? ' here' : ''}`, name, count(n?.lifts, 'lifts'), count(n?.pistes, 'pistes'), keep)
+    return el('li', here ? 'row here' : 'row', name, keep)
   }
   const group = (title, list) => list.length ? [el('h2', '', title), el('ul', '', ...list.map(row))] : []
   $('boardlist').replaceChildren(...group(near.length > 1 ? `Linked to ${valleyName(valley)} on skis` : 'Your valley', near), ...group('Other valleys', rest))
@@ -1002,7 +1011,7 @@ function paintKeeps() {
     if (b.dataset.is !== is) {
       b.dataset.is = is
       b.className = `keep ${is}`
-      b.replaceChildren(is === 'going' ? el('span', 'ring') : icon(is === 'kept' ? 'check' : 'save'))
+      b.replaceChildren(is === 'going' ? el('span', 'ring') : is === 'kept' ? el('span', 'tick', icon('check')) : icon('save'))
     }
     if (is === 'going') b.firstChild.style.setProperty('--p', `${Math.round(part * 100)}%`)
     b.setAttribute('aria-label', is === 'kept' ? `${name} is saved for offline. Remove` : is === 'going' ? `Saving ${name}, ${Math.round(part * 100)} percent` : `Save ${name} for offline`)
@@ -1280,6 +1289,8 @@ try {
   map.setTheme(root.dataset.theme === 'dark')
   map.onPick(item => {
     if (nav || (shown !== 'explore' && shown !== 'route')) return
+    // The second tap of a double tap on close lands on the map, which the sheet has just left.
+    if (performance.now() - steppedBack < 500) return
     if (item.cells) { pickValley(item); return map.home(item) }
     to = item; anyway = false
     if (shown === 'explore') { from = ME; go('route') } else { if (from.me && !me) position.start(); plan() }

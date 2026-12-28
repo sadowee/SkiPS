@@ -69,6 +69,12 @@ Reduced motion: no movement, a 150 ms fade.
   opens it with one. Down, Cancel, back and Escape are one step back. Rows: at least 56px, 36px sign, hairlines inset to the
   text; under a heading that names the valley the rows don't. Opened from the route preview it is full, and down leaves it.
   Wide screens: a column, no stops.
+- **Valleys.** A sheet over the map up to 8px under the status bar: title, close, when it was checked, one line on saving. Down,
+  close, back and Escape are one step back. Rows: at least 60px, name and "x of y lifts · x of y pistes", hairlines inset to
+  the text; the chosen one is a `--fill` row marked Selected. Save: download arrow, progress ring, filled neutral check.
+  Wide screens: the column.
+- **Questions.** A floating card above the home bar on `--solid` at 94%, two equal buttons on a quiet fill; the harmful one in
+  `--red-text`, the safe one focused. Black backdrop, 30% light, 50% dark. Scale and fade in.
 - **Group.** A full-screen panel on `--surface` with `--blur`, see-through but readable, over explore or
   navigation. Others are 32px neutral grey (`--lift`)
   monogram circles with a white ring and their name; faded after 2 minutes without news. Never a piste colour or the accent.

@@ -1,6 +1,6 @@
 // Answers from the cache. A new version installs whole and takes over only once every tab of the old one is closed,
 // so one page never mixes old and new files. Bump CACHE whenever any listed file changes.
-const CACHE = 'skips-8'
+const CACHE = 'skips-9'
 // Map cells, shared with offline.js and kept across versions. Browsing adds to it too: it can never hold more than the
 // one copy of each cell, so the size of the area is its limit.
 const MAP = 'skips-map-1'
