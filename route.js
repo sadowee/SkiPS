@@ -148,14 +148,23 @@ export function findRoute(graph, from, to, { avoidBlack = false, closed } = {}) 
 
 const sameWay = (a, b) => a.type === b.type && a.name === b.name && (a.name || a.ref === b.ref) && a.level === b.level && (a.type !== 'lift' || a.id === b.id)
 
-// The ways a step covers, in the order they are travelled.
-function join(step, ids) {
-  for (const id of ids) if (step.ids.at(-1) !== id) step.ids.push(id)
-  return step.ids
+// Metres skied on each way a step covers, the ways in the order they are travelled.
+function join(step, on) {
+  for (const [id, m] of on) step.on.set(id, (step.on.get(id) ?? 0) + m)
+  return step.on
 }
 
 /** The first closed lift or piste the steps run over: its id, or undefined. */
-export const firstClosed = (steps, closed) => steps.flatMap(s => s.ids).find(id => closed.has(id))
+export const firstClosed = (steps, closed) => steps.flatMap(s => [...s.on.keys()]).find(id => closed.has(id))
+
+/** Nobody has a status for this step: the lift itself, or 200 m or more skied on such pistes, so tiny links don't count. */
+export function isUnknown(step, unknown) {
+  if (!unknown?.size || step.type === 'walk') return false
+  if (step.type === 'lift') return unknown.has(step.id)
+  let m = 0
+  for (const [id, on] of step.on) if (unknown.has(id)) m += on
+  return m >= 200
+}
 
 function describe(nodes, hops, start, sec, first, last) {
   // Places and GPS positions are off the network: add the walk to and from it.
@@ -169,22 +178,22 @@ function describe(nodes, hops, start, sec, first, last) {
     for (const p of e.line?.slice(1) ?? [nodes[e.to]]) { at += metres(line.at(-1), p); line.push([p[0], p[1], p[2], at]) }
     const w = e.way
     if (w?.level) levels.add(w.level)
-    const s = { type: w?.type ?? 'walk', id: w?.id, ids: w ? [w.id] : [], name: w?.name, ref: w?.ref, level: w?.level, kind: w?.kind, down: e.down, from, to: at, sec: e.sec }
+    const s = { type: w?.type ?? 'walk', id: w?.id, on: new Map(w ? [[w.id, at - from]] : []), name: w?.name, ref: w?.ref, level: w?.level, kind: w?.kind, down: e.down, from, to: at, sec: e.sec }
     const last = steps.at(-1)
-    if (last && sameWay(last, s)) { last.to = at; last.sec += s.sec; join(last, s.ids) } else steps.push(s)
+    if (last && sameWay(last, s)) { last.to = at; last.sec += s.sec; join(last, s.on) } else steps.push(s)
   }
   // Fold stretches too short to notice into the next step. Lifts and black runs always stay visible.
   const minor = s => s.type !== 'lift' && !BLACK.has(s.level) && s.to - s.from < 80
   const out = []
   let held = null
   for (const s of steps) {
-    if (held) { s.from = held.from; s.sec += held.sec; s.ids = join(held, s.ids); held = null }
+    if (held) { s.from = held.from; s.sec += held.sec; s.on = join(held, s.on); held = null }
     const last = out.at(-1)
-    if (last && sameWay(last, s)) { last.to = s.to; last.sec += s.sec; join(last, s.ids) }
+    if (last && sameWay(last, s)) { last.to = s.to; last.sec += s.sec; join(last, s.on) }
     else if (minor(s)) held = s
     else out.push(s)
   }
-  if (held) { const last = out.at(-1); if (last) { last.to = held.to; last.sec += held.sec; join(last, held.ids) } else if (held.to > 0) out.push(held) }
+  if (held) { const last = out.at(-1); if (last) { last.to = held.to; last.sec += held.sec; join(last, held.on) } else if (held.to > 0) out.push(held) }
   return { sec, metres: at, line, steps: out, levels }
 }
 

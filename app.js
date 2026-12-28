@@ -1,8 +1,8 @@
 // Screens and the wiring between route, map, position and trip.
-import { buildGraph, findRoute, firstClosed, metres, pointsFor } from './route.js'
+import { buildGraph, findRoute, firstClosed, isUnknown, metres, pointsFor } from './route.js'
 import { chooseHeading, createPosition, playRoute } from './position.js'
 import { createTrip } from './trip.js'
-import { createStatus } from './status.js'
+import { createStatus, unknownNote } from './status.js'
 
 const $ = id => document.getElementById(id)
 const CLS = { novice: 'easy', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'advanced' }
@@ -328,7 +328,6 @@ function plan() {
   const closed = known && $('avoidclosed').checked && !anyway ? known.closed : undefined
   $('closedrow').hidden = $('seen').hidden = !known
   $('sheet').classList.toggle('tall', Boolean(known))
-  if (known) set($('seen'), `${allShut(piecesOf(to)) ? `${to.kind in LIFT ? liftName(to) : title(to)} is closed. ` : ''}Open and closed as of ${asOf()}`)
   if (from.me && !me) {
     waiting = true
     why = gpsError === 'denied' ? 'Location access is off, so choose where you are starting from.'
@@ -389,12 +388,26 @@ function plan() {
     $('climb').replaceChildren(profile(route, 104))
     $('legs').replaceChildren(...legs(route))
     $('legs').scrollTop = 0
+    if (known) {
+      const gone = allShut(piecesOf(to)) ? `${to.kind in LIFT ? liftName(to) : title(to)} is closed. ` : '', missing = unknownNote(route.steps, status.value.unknown, { piece, liftLabel, dest: destStep() })
+      $('seen').replaceChildren(gone, ...missing ? [el('b', '', missing)] : [], `Open and closed as of ${asOf()}`)
+    }
   }
   // The map fits inside whatever the panels leave, so it has to know their size first.
   padding()
   map.showRoute(ok ? route : null)
   if (!ok) map.showItem(to)
 }
+
+const unknownStep = s => isUnknown(s, status.value?.unknown)
+
+let byId
+const piece = id => (byId ??= new Map(data.pistes.map(p => [p.id, p]))).get(id)
+const liftLabel = s => s.name ? liftName(s) : `a ${liftKind(s)[1].toLowerCase()}`
+const length = ({ line }) => line.reduce((m, p, i) => i ? m + metres(line[i - 1], p) : 0, 0)
+// The destination itself as a step, with all its length, if it is a lift or piste.
+const destStep = () => to.kind in LIFT ? { type: 'lift', id: to.id, kind: to.kind, name: to.name }
+  : to.level ? { type: 'piste', name: to.name, ref: to.ref, on: new Map(piecesOf(to).map(id => [id, length(piece(id))])) } : null
 
 function legs(r, at = -1) {
   return r.steps.map((s, i) => {
@@ -409,6 +422,7 @@ function legs(r, at = -1) {
       name.textContent = pisteName(s)
       small.textContent = `${cap(LEVEL[cls])} piste`
     }
+    if (unknownStep(s)) small.textContent += ', status unknown'
     const mark = s.type === 'walk' ? el('span', 'tile quiet', icon('walk')) : shut(badge(s), s)
     return el('li', `leg ${cls}${at >= s.to ? ' done' : ''}`, mark, el('span', '', name, small), el('span', 'd', dist(s.to - s.from)))
   })
