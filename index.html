@@ -7,12 +7,15 @@
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SkiPS">
 <script>
   try { var t = localStorage.getItem('skips-theme') } catch {}
-  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  // Daytime is light on the hill, whatever the phone says. A choice made in the app always wins.
+  var h = new Date().getHours()
+  if (t !== 'light' && t !== 'dark') t = (h < 7 || h >= 18) && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   document.documentElement.dataset.theme = t
-  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#16223A' : '#FFFFFF'
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#1C1C1E' : '#FFFFFF'
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -22,6 +25,7 @@
 </head>
 <body class="app">
 <div id="map" role="region" aria-label="Ski map"></div>
+<div class="scrim" aria-hidden="true"></div>
 
 <div id="explore" class="screen">
   <h1 class="sr">SkiPS</h1>
@@ -76,7 +80,7 @@
 
 <div id="route" class="screen" inert>
   <div class="ends">
-    <button class="back" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg></button>
+    <button class="back" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></button>
     <span class="wire"><svg class="i" aria-hidden="true"><use href="icons.svg#pin"/></svg></span>
     <button class="end" id="from"></button>
     <button class="end" id="to"></button>
@@ -88,16 +92,18 @@
       <button id="pickstart" class="go">Choose a starting place</button>
     </div>
     <div id="plan" class="plan">
-      <div class="sum"><h1 class="big" id="mins"></h1><p class="r"><b id="arrive"></b><span id="far"></span></p></div>
-      <ol id="chain" class="chain" aria-label="Signs to follow"></ol>
-      <div id="climb"></div>
-      <button id="start" class="go">Start</button>
-      <div class="opts">
-        <label class="opt"><span class="sign advanced"></span>Avoid black runs<input id="avoid" class="switch" type="checkbox" role="switch"></label>
-        <label class="opt" id="closedrow" hidden><span class="sign easy shut"></span>Avoid what is closed<input id="avoidclosed" class="switch" type="checkbox" role="switch" checked></label>
+      <div class="sum" id="sum"><div class="time"><h1 id="mins"></h1><p id="far"></p></div><button id="start" class="go">Start</button></div>
+      <div id="under" class="under">
+        <ol id="chain" class="chain" aria-label="Signs to follow"></ol>
+        <div id="climb"></div>
         <p class="seen" id="seen" hidden></p>
+        <button id="more" class="more" aria-expanded="false" aria-controls="opts">Options<span id="moreon"></span><svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></button>
+        <div id="opts" class="opts" hidden>
+          <label class="opt"><span class="sign advanced"></span>Avoid black runs<input id="avoid" class="switch" type="checkbox" role="switch"></label>
+          <label class="opt" id="closedrow" hidden><span class="sign easy shut"></span>Avoid what is closed<input id="avoidclosed" class="switch" type="checkbox" role="switch" checked></label>
+        </div>
+        <ol id="legs" class="legs"></ol>
       </div>
-      <ol id="legs" class="legs"></ol>
     </div>
   </section>
   <section id="stuck" class="dock stuck" aria-label="Route" hidden>

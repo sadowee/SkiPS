@@ -1,32 +1,42 @@
-/* Signika, kept in the app so it works without signal. The latin-ext faces come second so they win for their range. */
-@font-face{font-family:"Signika";src:url(fonts/signika-latin.woff2) format("woff2");font-weight:400 700;font-display:swap}
-@font-face{font-family:"Signika";src:url(fonts/signika-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB}
-@font-face{font-family:"Signika Negative";src:url(fonts/signika-negative-latin.woff2) format("woff2");font-weight:400 700;font-display:swap}
-@font-face{font-family:"Signika Negative";src:url(fonts/signika-negative-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB}
-/* SkiPS components.
-   Shape: what you press is rounded (one radius, 14); what you read is square and belongs to a screen edge. Circles are piste signs, small squares lifts and huts.
-   Colour: piste colours only ever mean pistes. --go is you and the one thing to press.
-   Type: Signika, drawn for signs in public places; its Negative cut is for light words on dark. Sizes: 15 18 24 36 56 84, and 12 for the map credit. Two weights. */
+/* The design system, see DESIGN.md. Screens use only these. */
 :root{
   color-scheme:light;
-  --pos:"Signika","Trebuchet MS",sans-serif;--neg:"Signika Negative","Signika","Trebuchet MS",sans-serif;--text:var(--pos);
-  --ink:#101C33;--slate:#4C5B75;--line:#D9E0EA;--fill:#EDF1F6;--snow:#fff;
-  --blue:#0072BC;--red:#CE2B26;--black:#15181E;--lift:#1C2F4D;--timber:#8A5427;--cable:#1C2F4D;--rim:transparent;--ground:#F6F8FB;--dots:#9DABC0;--go:#2340E6;--on-go:#fff;
-  --r:14px;--cast:0 2px 6px rgba(16,28,51,.12),0 10px 28px rgba(16,28,51,.16);
-  --ease:cubic-bezier(.2,.8,.2,1)
+  --font:-apple-system,system-ui,sans-serif;
+  --t-title:34px/40px;--t-head:22px/28px;--t-body:17px/22px;--t-sub:15px/20px;--t-note:13px/18px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;
+  --r-sheet:28px;--r:16px;--r-icon:8px;
+  --touch:48px;--touch-nav:56px;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --surface:rgba(255,255,255,.5);--solid:#fff;--fill:rgba(118,118,128,.12);--blur:blur(20px) saturate(180%);
+  --label:#1C1C1E;--label-2:#545458;--separator:rgba(60,60,67,.18);
+  --switch-on:var(--label-2);
+  --accent:#0A66F0;--on-accent:#fff;--red-text:#D70015;
+  --blue:#0072BC;--red:#CE2B26;--black:#15181E;--rim:transparent;--lift:#636366;
+  --shadow:0 0 0 .5px rgba(0,0,0,.06),0 8px 28px rgba(0,0,0,.16);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --pad:max(var(--s4),calc(var(--safe-bottom) + var(--s2)));
 }
 [data-theme=dark]{
-  color-scheme:dark;--text:var(--neg);
-  --ink:#EDF3FB;--slate:#A9B8CF;--line:#2C3C56;--fill:#23324A;--snow:#16223A;
-  --blue:#146EAF;--red:#CC342D;--black:#0A0D13;--lift:#40587F;--timber:#9A6236;--cable:#A9BBD6;--rim:#DCE6F3;--ground:#0F1828;--dots:#627697;--go:#4C66F5;
-  --cast:0 2px 6px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.45)
+  color-scheme:dark;
+  --surface:rgba(44,44,46,.48);--solid:#1C1C1E;--fill:rgba(118,118,128,.28);
+  --label:#fff;--label-2:#C7C7CC;--separator:rgba(255,255,255,.14);
+  --red-text:#FF6961;--switch-on:#8E8E93;
+  --blue:#1F7FC7;--red:#D8403A;--black:#000;--rim:#8E8E93;
+  --shadow:0 0 0 .5px rgba(255,255,255,.08),0 8px 28px rgba(0,0,0,.5);
 }
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root{--surface:var(--solid);--blur:none}[data-theme=dark]{--surface:#2C2C2E;--blur:none}}
+/* Old names, for the screens that are not restyled yet. They go when the last one is. */
+:root{
+  --pos:var(--font);--neg:var(--font);--text:var(--font);--ink:var(--label);--slate:var(--label-2);--line:var(--separator);--snow:var(--solid);
+  --timber:#8A5427;--cable:#8E8E93;--ground:#F2F2F7;--dots:#AEAEB2;--go:var(--accent);--on-go:#fff;--cast:var(--shadow);
+}
+[data-theme=dark]{--ground:#1C1C1E;--dots:#636366}
 *,*::before,*::after{box-sizing:border-box}
 .app{position:relative;overflow:hidden;color:var(--ink);background:var(--ground);font:400 18px/1.25 var(--text);-webkit-font-smoothing:antialiased}
 .app ::selection{background:var(--go);color:var(--on-go)}
 :where(.app) :where(button,input){font:inherit;color:inherit;border:0;border-radius:var(--r);background:none;padding:0;margin:0}
 :where(.app) :where(h1,h2,p,ol,ul){margin:0;padding:0;list-style:none;font-size:inherit;font-weight:inherit}
-:where(.app) :where(button){cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,transform .15s var(--ease)}
+:where(.app) :where(button){cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,transform .1s ease-out}
 .app button:active{transform:scale(.97)}
 .app :focus-visible{outline:3px solid var(--go);outline-offset:2px}
 .i{width:24px;height:24px;fill:currentColor;flex:none;display:block}
@@ -52,7 +62,7 @@ b,.n,.big,h1{font-weight:700}
 .credit{position:absolute;left:12px;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--snow) 75%,transparent);padding:1px 5px}
 
 /* explore: one obvious thing to press, where the thumb is */
-.dock{position:absolute;left:0;right:0;bottom:0;background:var(--snow);box-shadow:var(--cast);padding:16px 16px 30px}
+.dock{position:absolute;left:0;right:0;bottom:0;background:var(--snow);box-shadow:var(--cast);padding:16px 16px var(--pad)}
 .go{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;flex:none;background:var(--go);color:var(--on-go);font:700 24px/1 var(--neg)}
 .where{justify-content:flex-start;padding:0 20px}
 .kinds{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
@@ -70,33 +80,11 @@ b,.n,.big,h1{font-weight:700}
 .hit{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 16px;text-align:left}
 .hit .t{flex:1;min-width:0}.hit .n{font-weight:400}
 
-.ends{position:absolute;left:0;right:0;top:0;background:var(--snow);box-shadow:var(--cast);display:grid;grid-template-columns:52px 22px 1fr;padding:44px 16px 4px 0}
-.ends .back{grid-row:1/3;display:grid;place-items:center}
-.ends .wire{grid-row:1/3;position:relative}
-.ends .wire::before{content:"";position:absolute;left:3px;top:16px;width:16px;height:16px;border-radius:50%;border:4.5px solid var(--go)}
-.ends .wire::after{content:"";position:absolute;left:9.5px;top:36px;height:20px;border-left:3px dotted var(--dots)}
-.ends .wire .i{position:absolute;left:0;bottom:12px;width:22px;height:22px;color:var(--go)}
-.ends .end{height:48px;text-align:left;padding-left:12px;border-radius:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ends .end+.end{box-shadow:inset 0 1px var(--line);font-weight:700}
-
-/* the sheet can be dragged, so it is rounded */
+/* the list of all steps, during navigation */
 .sheet{position:absolute;left:0;right:0;bottom:0;border-radius:20px 20px 0 0;background:var(--snow);box-shadow:var(--cast);padding:0 16px;display:flex;flex-direction:column}
-.grab{width:100%;height:22px;flex:none;display:grid;place-items:center}
-.grab::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--dots)}
-.sum{display:flex;align-items:flex-end;justify-content:space-between}
-.sum .r{text-align:right;color:var(--slate)}.sum .r b{display:block;color:var(--ink)}
-/* the whole trip at a glance: the signs to follow, in order */
-.chain{display:flex;justify-content:space-between;margin-top:18px;background:linear-gradient(var(--dots),var(--dots)) center/100% 3px no-repeat}
-.chain .sign,.chain .tile{--s:28px;outline:3px solid var(--snow)}.chain .long{font-size:12px}
 .profile{display:block;width:100%;margin-top:8px;overflow:visible}
 .profile text{font-size:15px;fill:var(--slate)}
 .profile .easy{stroke:var(--blue)}.profile .intermediate{stroke:var(--red)}.profile .advanced{stroke:var(--black)}.profile .rim{stroke:var(--rim)}.profile .cable{stroke:var(--cable)}.profile .walk,.profile .past{stroke:var(--dots)}.profile .veil{stroke:var(--snow)}.profile .you{fill:var(--go);stroke:var(--snow)}
-.sheet .go{margin-top:10px}
-.opt{display:flex;align-items:center;gap:12px;min-height:60px;flex:none;font-weight:700}
-.opt .sign{--s:24px}
-.switch{appearance:none;-webkit-appearance:none;margin-left:auto;width:54px;height:32px;border-radius:16px;background:var(--dots);position:relative;transition:background-color .2s}
-.switch::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:transform .25s var(--ease)}
-.switch:checked{background:var(--go)}.switch:checked::after{transform:translateX(22px)}
 
 .legs{border-top:1px solid var(--line);margin:0 -16px;padding:14px 16px}
 .leg{display:grid;grid-template-columns:44px 1fr auto;gap:0 14px;min-height:64px;position:relative}
@@ -116,19 +104,30 @@ b,.n,.big,h1{font-weight:700}
 .next.advanced{border-bottom:2px solid var(--rim)}
 .speed{position:absolute;left:12px;width:64px;height:64px;border-radius:4px;background:var(--snow);box-shadow:var(--cast);display:grid;place-content:center;text-align:center}
 .speed b{font-size:24px;line-height:1}.speed span{font-size:15px;line-height:1.1;color:var(--slate)}
-.live{padding:4px 16px 26px}
+.live{padding:4px 16px var(--pad)}
 .live .profile{margin:0}
 .live .row{display:flex;align-items:center;gap:16px;margin-top:6px}
 .stat{flex:1;display:flex;align-items:baseline;gap:12px;white-space:nowrap}.stat b{font-size:24px}.stat span{color:var(--slate)}
 .stop{height:52px;padding:0 24px;background:var(--fill);font-weight:700}
 
-.arrive{padding:20px 16px 30px}
+.arrive{padding:20px 16px var(--pad)}
 .arrive h1{font-size:36px;line-height:1.05}
 .arrive .sub{font-size:18px}
 .tally{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;margin:14px 0 20px}
 .tally b{display:block;font-size:24px}.tally span{font-size:15px;color:var(--slate)}
 .pair{display:grid;grid-template-columns:1fr auto;gap:10px}.pair .stop{height:64px}
-@media (prefers-reduced-motion:reduce){.app *{transition:none!important}}
+@media (prefers-reduced-motion:reduce){
+  .app *{transition:none!important}
+  .app .screen{transition:opacity .15s linear!important}
+  .app #route[inert]{opacity:0;transition:opacity .15s linear,visibility 0s .15s!important}
+  .app #route[inert] .ends{transform:none}
+  /* the same hand-over as a plain fade: out, then in */
+  .app[data-handover] .screen{transition:none!important}
+  .app[data-handover] .screen[inert]{opacity:1;transition:visibility 0s .15s!important}
+  .app[data-handover] .screen[inert]>*{translate:none!important;transition:opacity .15s linear!important}
+  .app[data-handover] .screen[inert]>:not(.sheet){transform:none!important}
+  .app[data-handover] .screen:not([inert])>*{animation:appear .15s linear .15s backwards!important}
+}
 
 /* ---- states the mock-ups do not show ---- */
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
@@ -136,65 +135,45 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .app [hidden]{display:none!important}
 #map{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 
-/* real phones: the design's spacing is the least, a status or home bar can ask for more */
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--dock:174px;--dash:134px}
-.search{padding-top:max(48px,calc(var(--sat) + 8px))}
-.ends{padding-top:max(44px,calc(var(--sat) + 4px))}
-.next .main{padding-top:max(46px,calc(var(--sat) + 8px))}
-.dock{padding-bottom:max(30px,calc(var(--sab) + 8px))}
-.live{padding-bottom:max(26px,calc(var(--sab) + 8px))}
+/* real phones: a control at the top edge adds the status bar once */
+:root{--dock:174px;--dash:134px}
+.search{padding-top:calc(var(--safe-top) + 8px)}
+.next .main{padding-top:calc(var(--safe-top) + 8px)}
 /* 22px above every bottom panel belongs to the map credit */
 .stack.tools{bottom:calc(var(--dock) + 22px)}
 .speed,.stack.follow,.recentre{bottom:calc(var(--dash) + 24px)}
 
 /* one screen at a time: panels slide in from the edge they belong to */
-.screen{position:absolute;inset:0;z-index:1;pointer-events:none;transition:opacity .28s var(--ease),visibility 0s}
-.screen>*{pointer-events:auto;transition:transform .38s var(--ease),height .38s var(--ease)}
+.screen{position:absolute;inset:0;z-index:1;pointer-events:none;transition:opacity .3s var(--ease),visibility 0s}
+.screen>*{pointer-events:auto;transition:transform .3s var(--ease)}
 .screen[inert]{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
-.screen[inert]>*{pointer-events:none}
+.screen[inert]>*{pointer-events:none;transition-duration:.2s}
 .screen[inert] :is(.ends,.next,.note,.valley){transform:translateY(-24px)}
-.screen[inert] :is(.sheet,.dock){transform:translateY(60%)}
+.screen[inert] :is(.sheet.all,.dock){transform:translateY(60%)}
 .screen[inert] :is(.search,.board){transform:translateY(32px)}
 .screen[inert] :is(.stack,.speed,.run,.recentre){transform:scale(.92)}
 
 /* press and focus */
-.app :is(.hit,.kinds button,.stack button,.end,.back,.field button,.opt,.grab,.valley,.board button):active{background-color:var(--fill)}
+.app :is(.hit,.kinds button,.stack button,.end,.back,.field button,.opt,.more,.valley,.board button):active{background-color:var(--fill)}
 .app :is(.go,.stop,.pause):active{filter:brightness(1.15)}
 .app :is(.hit,.stack button,.end,.back,.board button):focus-visible{outline-offset:-3px}
 .app .field input:focus-visible{outline:none}
 .app button:disabled{opacity:.4;cursor:default}
 
-.note{position:absolute;left:12px;right:12px;top:calc(max(52px,var(--sat) + 8px) + 76px);border-radius:4px;background:var(--snow);box-shadow:var(--cast);padding:14px 16px;font-weight:700}
+.note{position:absolute;left:12px;right:12px;top:calc(var(--safe-top) + 84px);border-radius:4px;background:var(--snow);box-shadow:var(--cast);padding:14px 16px;font-weight:700}
 .note:empty{display:none}
 
-.hits{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 16px)}
+.hits{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:var(--pad)}
 .head{font-size:15px;font-weight:700;color:var(--slate);padding:14px 16px 4px}
 .empty{padding:28px 16px;font-weight:700}
 .empty span{display:block;font-weight:400}
 .field input::placeholder{color:var(--slate);opacity:1}
 
-/* sheet: peek, full, or just a sentence */
-.sheet{height:min(var(--peek,476px),60%);overflow:hidden}
-.sheet.tall{--peek:500px}
-.sheet.full{height:calc(100% - var(--sheet-top,154px))}
-.sheet.short{height:auto;padding-top:12px;padding-bottom:max(30px,calc(var(--sab) + 8px))}
-.sheet.drag{transition:none}
-.sheet .grab,.sum{touch-action:none}
-.grab{position:relative}
-.grab::after{content:"";position:absolute;inset:-14px 0 -8px}
-.say{font-weight:700;padding:6px 0}
-.plan{display:flex;flex-direction:column;min-height:0;flex:1}
-.plan>*{flex:none}
-.plan>.legs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 24px)}
-.sum .r{margin-left:12px}
-/* a long trip scrolls sideways; signs are never squashed */
-.chain{gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px;margin:15px -3px -3px}
-.chain li{flex:none}
-.sheet.all{height:calc(100% - max(8px,var(--sat)))}
+.sheet.all{height:calc(100% - var(--safe-top) - 8px)}
 .sheet.all header{display:flex;align-items:center;justify-content:space-between;min-height:60px}
 .sheet.all h2{font-size:24px;font-weight:700}
 .sheet.all header button{width:44px;height:44px;background:var(--fill);display:grid;place-items:center}
-.sheet.all .legs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 24px)}
+.sheet.all .legs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:var(--pad)}
 .leg>span{min-width:0;overflow-wrap:anywhere;padding-bottom:6px}
 .leg.done{--c:var(--dots)}
 .leg.done :is(.n,.d){color:var(--slate)}
@@ -225,12 +204,12 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .hit.shut .n,.hit.shut .n b{color:var(--slate)}.hit.shut .d{color:var(--ink)}
 
 /* where you are, and how much of it is running */
-.valley{position:absolute;left:12px;top:max(52px,calc(var(--sat) + 8px));max-width:calc(100% - 24px);min-height:64px;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;background:var(--snow);box-shadow:var(--cast);text-align:left}
+.valley{position:absolute;left:12px;top:calc(var(--safe-top) + 8px);max-width:calc(100% - 24px);min-height:64px;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;background:var(--snow);box-shadow:var(--cast);text-align:left}
 .valley>span:first-child{min-width:0}.valley .sub{display:block}
 .valley .i{width:20px;height:20px;color:var(--slate)}
 
 /* the board at the valley station */
-.board{position:absolute;inset:0;background:var(--snow);display:flex;flex-direction:column;padding-top:max(48px,calc(var(--sat) + 8px))}
+.board{position:absolute;inset:0;background:var(--snow);display:flex;flex-direction:column;padding-top:calc(var(--safe-top) + 8px)}
 .board header{display:flex;align-items:center;height:56px;flex:none;padding-right:16px}
 .board header button{width:52px;height:56px;display:grid;place-items:center}
 .board h1{font-size:24px}
@@ -240,7 +219,7 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .heads{padding-left:16px;height:32px;flex:none;background:var(--lift);color:#fff;font:700 15px/1 var(--neg)}
 .heads span+span{text-align:right}.heads span:last-child{text-align:center}
 .heads.unknown span:nth-child(2),.heads.unknown span:nth-child(3){visibility:hidden}
-.boardlist{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 16px)}
+.boardlist{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:var(--pad)}
 .board h2{padding:14px 16px 4px;font-size:15px;font-weight:700;color:var(--slate)}
 .row{position:relative}
 .board .line.row{min-height:54px;padding-left:16px;box-shadow:inset 0 -1px var(--line)}
@@ -251,41 +230,142 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .row.here{background:var(--fill)}.row.here::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--go)}
 .ring{width:26px;height:26px;border-radius:50%;background:radial-gradient(closest-side,var(--snow) 72%,transparent 74%),conic-gradient(var(--go) var(--p,0%),var(--line) 0)}
 .row.here .ring{background:radial-gradient(closest-side,var(--fill) 72%,transparent 74%),conic-gradient(var(--go) var(--p,0%),var(--line) 0)}
-.ask{position:fixed;inset:auto 0 0;width:100%;max-width:400px;margin:0 auto;border:0;padding:20px 16px max(30px,calc(var(--sab) + 8px));background:var(--snow);color:var(--ink);box-shadow:var(--cast);pointer-events:auto}
+.ask{position:fixed;inset:auto 0 0;width:100%;max-width:400px;margin:0 auto;border:0;padding:20px 16px var(--pad);background:var(--snow);color:var(--ink);box-shadow:var(--cast);pointer-events:auto}
 .ask::backdrop{background:rgba(16,28,51,.45)}
 .ask p{margin:0 0 16px;font-weight:700}
 
-.opts{margin-top:4px}.opts .opt{min-height:52px}.opts .opt+.opt{box-shadow:inset 0 1px var(--line)}
-.seen{color:var(--slate);font-size:15px;padding-top:8px;overflow-wrap:anywhere}
-.seen b{display:block;color:var(--ink)}
-/* at rest the longer sheet ends at the time of the status; the steps come with a pull */
-@media (max-width:759px){.sheet.tall:not(.full,.drag) .legs{visibility:hidden}}
-.stuck{padding:22px 16px max(30px,calc(var(--sab) + 8px))}
+.stuck{padding:var(--s5) 16px var(--pad)}
 .stuck .why{display:flex;gap:16px;align-items:center}.stuck h1{font-size:24px;line-height:1.1;min-width:0;overflow-wrap:anywhere}
 .stuck p.t{margin:12px 0 18px}.stuck .stop{width:100%;height:56px;margin-top:10px}
+
+/* ---- route preview: two cards floating on the map ---- */
+#route{font:400 var(--t-body) var(--font);color:var(--label)}
+#route h1{font-weight:600}
+/* leaves by its own edges, the sheet on its spring, and stays under whatever comes next */
+#route[inert]{opacity:1;z-index:0;transition:visibility 0s .2s}
+#route[inert] .ends{transform:translateY(calc(-100% - var(--safe-top) - 32px))}
+.ends,#sheet,#stuck{background:var(--surface);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
+.ends{position:absolute;left:16px;right:16px;top:calc(var(--safe-top) + 8px);border-radius:var(--r);display:grid;grid-template-columns:var(--touch) var(--s5) minmax(0,1fr);overflow:hidden}
+.ends .back{grid-row:1/3;display:grid;place-items:center;border-radius:0}
+.ends .back .i{transform:rotate(90deg)}
+.ends .wire{grid-row:1/3;position:relative}
+.ends .wire::before{content:"";position:absolute;left:6px;top:18px;width:12px;height:12px;border-radius:50%;border:3px solid var(--label-2)}
+.ends.me .wire::before{border-color:var(--accent)}
+.ends .wire::after{content:"";position:absolute;left:11px;top:35px;height:26px;border-left:2px dotted var(--label-2)}
+.ends .wire .i{position:absolute;left:3px;bottom:15px;width:18px;height:18px;color:var(--label)}
+.ends .end{height:var(--touch);margin-left:var(--s2);padding-right:var(--s4);text-align:left;border-radius:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ends .end+.end{box-shadow:inset 0 1px var(--separator);font-weight:600}
+
+/* The sheet has one height and only slides. 120px of it hang below the screen, so pulling past the top shows no gap. */
+#sheet{height:calc(100% - var(--sheet-top,128px) + 120px);bottom:-120px;padding:0 16px 120px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;overflow:clip;transition:none;touch-action:none;scroll-padding-bottom:calc(var(--safe-bottom) + var(--s4));-webkit-user-select:none;user-select:none}
+.grab{position:relative;z-index:1;width:100%;height:var(--touch);flex:none;margin-bottom:-28px;border-radius:0}
+.grab::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--label-2);opacity:.45}
+.app .grab:active{transform:none}
+.plan{display:flex;flex-direction:column;flex:1;min-height:0}
+.sum{display:flex;flex:none;align-items:center;gap:var(--s3)}
+.time{flex:1;min-width:0;font-variant-numeric:tabular-nums}
+.time h1{display:flex;align-items:baseline;font:700 var(--t-title) var(--font);letter-spacing:-.02em;white-space:nowrap}
+#route .time h1{font-weight:700}
+.time small{font-size:22px;font-weight:600;letter-spacing:0;margin-left:var(--s1)}
+.time small:not(:last-child){margin-right:var(--s2)}
+.time p{font:400 var(--t-sub) var(--font);color:var(--label-2)}
+#sheet .go,#stuck .go,#stuck .stop{height:var(--touch-nav);border-radius:var(--r);padding:0 var(--s5);font:600 var(--t-body) var(--font)}
+#start{position:relative;z-index:2;width:auto;min-width:104px}
+.under{flex:1;min-height:0;margin:0 -16px;padding:0 16px calc(var(--safe-bottom) + var(--s4));overflow:hidden;overscroll-behavior:contain;touch-action:none}
+#sheet[data-stop=full] .under{overflow-y:auto;touch-action:pan-y}
+/* what is below the fold of a resting sheet must not peek out beside the home bar */
+#sheet[data-stop=low]:not(.moving) .under,#sheet:not([data-stop=full],.moving) .legs{visibility:hidden}
+
+.chain{display:flex;gap:var(--s1);margin:var(--s3) -16px 0;padding:3px 16px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#sheet[data-stop=full] .chain{touch-action:pan-x pan-y}
+.chain.fade{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.chain li{flex:none}
+.chain:empty{display:none}
+.chain .sign,.chain .tile{--s:26px}.chain .long{font-size:12px}
+#sheet .tile{border-radius:var(--r-icon)}
+#sheet .sign{font-weight:600}
+#sheet .shut,#stuck .shut{background:none}
+#climb .profile{margin:var(--s2) 0 0}
+#climb .profile text{font-size:13px;font-variant-numeric:tabular-nums}
+.seen{margin:var(--s2) 0 0;font:400 var(--t-note) var(--font);color:var(--label-2);overflow-wrap:anywhere}
+.seen b{display:block;font-weight:400;color:var(--label)}
+.seen+.more{margin-top:var(--s2)}
+.more{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--touch);margin-top:var(--s3);border-radius:0;border-top:1px solid var(--separator);text-align:left}
+.more span{margin-left:auto;font:400 var(--t-sub) var(--font);color:var(--label-2)}
+.more .i{color:var(--label-2);transition:transform .25s var(--ease)}
+.more[aria-expanded=true] .i{transform:rotate(180deg)}
+.opts{border-radius:var(--r);background:var(--fill);padding:0 var(--s3)}
+.opt{display:flex;align-items:center;gap:var(--s3);min-height:var(--touch)}
+.opt+.opt{box-shadow:inset 0 1px var(--separator)}
+.opt .sign{--s:24px}
+.app .opt:active{background:none}
+.switch{appearance:none;-webkit-appearance:none;flex:none;margin-left:auto;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;transition:background-color .2s}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:var(--shadow);transition:transform .25s var(--ease)}
+.switch:checked{background:var(--switch-on)}.switch:checked::after{transform:translateX(20px)}
+
+#legs{margin:var(--s2) 0 0;padding:0;border-top:1px solid var(--separator)}
+#legs .leg{grid-template-columns:32px minmax(0,1fr) auto;gap:0 var(--s3);align-items:center;min-height:var(--touch-nav);padding:var(--s2) 0}
+#legs .leg::before{display:none}
+#legs .leg+.leg::after{content:"";position:absolute;left:44px;right:0;top:0;height:1px;background:var(--separator)}
+#legs .sign,#legs .tile{--s:32px;font-size:14px}#legs .long{font-size:12px}
+#legs .leg>span{padding:0}
+/* four characters, such as 526C, stay inside the circle */
+.sign.longer,#sheet .sign.longer{font-size:calc(var(--s)*.33);letter-spacing:-.02em}
+#legs .n{font:600 var(--t-body) var(--font)}
+#legs .sub{display:block;font:400 var(--t-sub) var(--font);color:var(--label-2)}
+#legs .sub:empty{display:none}
+#legs .d{font:400 var(--t-sub) var(--font);color:var(--label-2);font-variant-numeric:tabular-nums}
+
+#sheet.short{padding-top:var(--s5)}
+.say{padding:0 0 var(--s3);font-weight:600}
+#pickstart{margin-bottom:var(--s2)}
+#sheet.short .plan{flex:none}
+#sheet.short .under{margin:0 -16px;padding-bottom:0}
+#sheet.short .more{margin-top:0}
+
+#stuck{border-radius:var(--r-sheet) var(--r-sheet) 0 0}
+#stuck h1{font:600 var(--t-head) var(--font)}
+#stuck p.t{margin:var(--s3) 0 var(--s4)}
+#stuck .stop{margin-top:var(--s2)}
+
+/* an installed iPhone app draws white status text over the map: a light map needs a little shade behind it */
+.scrim{display:none}
+@media (display-mode:standalone){
+  [data-theme=light] .scrim{display:block;position:absolute;z-index:2;left:0;right:0;top:0;height:calc(var(--safe-top) + 12px);background:linear-gradient(rgba(0,0,0,.28),transparent);pointer-events:none}
+  /* over a white full screen it takes more */
+  [data-theme=light] body:has(#search:not([inert]),#valleys:not([inert])) .scrim{background:linear-gradient(rgba(0,0,0,.5) 60%,transparent)}
+}
+
+/* Start, End and Back from the preview: the old panels are gone before the new ones arrive, so no two texts ever cross */
+[data-handover] .screen{transition:none}
+[data-handover] .screen[inert]{opacity:1;transition:visibility 0s .2s}
+[data-handover] .screen[inert]>*{opacity:0;transition:transform .2s var(--ease),opacity .18s linear}
+[data-handover] #route[inert]>#sheet{translate:0 40%;transition:translate .2s var(--ease),opacity .18s linear}
+[data-handover] .screen:not([inert])>*{animation:appear .3s var(--ease) .18s backwards}
+[data-handover] .screen:not([inert])>:is(.ends,.next,.valley){animation-name:from-top}
+[data-handover] .screen:not([inert])>:is(.sheet,.dock){animation-name:from-bottom}
+@keyframes appear{from{opacity:0}}
+@keyframes from-top{from{opacity:0;translate:0 -100%}}
+@keyframes from-bottom{from{opacity:0;translate:0 100%}}
 
 /* wide screens: the panels are a column on the left */
 @media (min-width:760px){
   .ends,.next,.dock,.sheet,.search,.board,.note{right:auto;width:400px}
-  .valley{left:412px;top:12px;max-width:calc(100% - 424px)}
-  .note{top:88px}
+  .valley{left:412px;max-width:calc(100% - 424px)}
   .board{box-shadow:var(--cast)}
   .note{width:376px}
   .search{box-shadow:var(--cast)}
   .speed,.run{left:412px}
   .run{top:12px}
   .recentre{right:76px}
-  .sheet{height:calc(100% - var(--sheet-top,154px))}
-  .sheet.short{height:auto}
-  .sheet.all{height:100%;border-radius:0}
+  .ends{width:368px}
+  #sheet{height:calc(100% - var(--sheet-top,128px));bottom:0;padding-bottom:0}
   .grab{visibility:hidden}
+  .sheet.all{height:100%;border-radius:0}
   .screen[inert] :is(.search,.board){transform:translateX(-40px)}
 }
 /* short phones: give the map and the steps a little more room */
 @media (max-height:700px) and (max-width:759px){
-  .ends{padding-top:max(16px,calc(var(--sat) + 4px))}
-  .sheet{height:min(var(--peek,476px),64%)}
-  .chain{margin-top:9px}
   .arrive{padding-top:14px}
   .tally{margin:10px 0 14px}
 }
