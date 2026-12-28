@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findRoute, locate, metres, pointsFor } from '../app/route.js'
+import { findRoute, locate, mergeSteps, metres, pointsFor } from '../app/route.js'
 import { go, graph, inValley, lift, names, piste, place } from './shared.mjs'
 
 test('Colfosco side to San Cassiano side goes through the Borest gondola', () => {
@@ -74,4 +74,17 @@ test('every place near the slopes can be reached and left', () => {
   for (const p of inValley('places')) if (pointsFor(graph, p).length && (!go(hub, p) || !go(p, hub))) lost.push(p.name)
   // The run from Lagazuoi is on the map now, so nothing in Alta Badia is cut off.
   assert.deepEqual(lost, [])
+})
+
+test('neighbouring pistes under one sign become one leg', () => {
+  const p = (from, to, more) => ({ type: 'piste', level: 'easy', from, to, sec: to - from, on: new Map([[from, to - from]]), ...more })
+  const raw = [p(0, 100, { ref: '4', name: 'A' }), p(100, 400, { ref: '4', name: 'B' }), p(400, 450), p(450, 500), p(500, 600, { name: 'C' }),
+    { type: 'lift', from: 600, to: 700, sec: 1, on: new Map() }, { type: 'lift', from: 700, to: 800, sec: 1, on: new Map() }, p(800, 900, { ref: '4' }), p(900, 950, { ref: '4', id: 'shut' })]
+  const out = mergeSteps(raw, s => s.id === 'shut')
+  assert.deepEqual(out.map(s => [s.type, s.from, s.to, s.name]), [['piste', 0, 400, 'B'], ['piste', 400, 500, undefined], ['piste', 500, 600, 'C'],
+    ['lift', 600, 700, undefined], ['lift', 700, 800, undefined], ['piste', 800, 900, undefined], ['piste', 900, 950, undefined]])
+  assert.equal(out[0].sec, 400)
+  assert.deepEqual([...out[0].on], [[0, 100], [100, 300]])
+  assert.equal(raw[0].to, 100)
+  assert.equal(raw[0].on.size, 1)
 })

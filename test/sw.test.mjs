@@ -10,7 +10,7 @@ const map = {
 }
 const caches = {
   open: async name => name === 'skips-map-1' ? map : { addAll: async requests => { files = requests.map(r => r.url) }, match: async () => undefined },
-  keys: async () => ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-map-1', 'someone-else'],
+  keys: async () => ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-6', 'skips-map-1', 'someone-else'],
   delete: async k => deleted.push(k),
 }
 new Function('self', 'caches', 'Request', 'location', 'fetch', readFileSync(new URL('sw.js', app), 'utf8'))(
@@ -28,13 +28,13 @@ test('offline cache lists everything the app loads, and only files that exist', 
   await run('install')
   for (const f of files) assert.ok(f === './' || existsSync(new URL(f, app)), `${f} is listed but missing`)
   const needed = readdirSync(app, { recursive: true })
-    .filter(f => /\.(html|css|m?js|json|geojson|svg|png|bin|woff2|webmanifest)$/.test(f) && f !== 'sw.js' && !/^(map|terrain)\/12\//.test(f))
+    .filter(f => /\.(html|css|m?js|json|geojson|svg|png|bin|webmanifest)$/.test(f) && f !== 'sw.js' && !/^(map|terrain)\/12\//.test(f))
   assert.deepEqual(needed.filter(f => !files.includes(f)), [])
 })
 
 test('activating removes only our older caches, never the saved map', async () => {
   await run('activate')
-  assert.deepEqual(deleted, ['alta-badia', 'skips-1', 'skips-3', 'skips-4'])
+  assert.deepEqual(deleted, ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5'])
 })
 
 test('map cells are kept when fetched and then answered from the cache', async () => {

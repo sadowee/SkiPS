@@ -14,6 +14,6 @@ Everything the phone needs is in `app/`; there is no build step. Put that folder
 
 How it fits together: `route.js` finds the way, `position.js` reads GPS and compass, `trip.js` follows you along the route, `status.js` knows what is open, `offline.js` saves valleys, `map.js` draws, `app.js` runs the screens.
 
-Map data © OpenStreetMap contributors (ODbL). Open and closed: Open Data Hub, records of Dolomiti Superski (CC0); the app asks for the whole list and sends nothing about you. Terrain: Mapzen terrain tiles on AWS. Map library: MapLibre GL JS. Font: Signika (OFL). Icons: Phosphor (MIT).
+Map data © OpenStreetMap contributors (ODbL). Open and closed: Open Data Hub, records of Dolomiti Superski (CC0); the app asks for the whole list and sends nothing about you. Terrain: Mapzen terrain tiles on AWS. Map library: MapLibre GL JS. Icons: Phosphor (MIT).
 
 Open and closed status covers most lifts and pistes but not all, and can lag behind. The map knows nothing about snow conditions. Signs on the mountain always come first.

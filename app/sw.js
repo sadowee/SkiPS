@@ -1,6 +1,6 @@
 // Answers from the cache. A new version installs whole and takes over only once every tab of the old one is closed,
 // so one page never mixes old and new files. Bump CACHE whenever any listed file changes.
-const CACHE = 'skips-5'
+const CACHE = 'skips-6'
 // Map cells, shared with offline.js and kept across versions. Browsing adds to it too: it can never hold more than the
 // one copy of each cell, so the size of the area is its limit.
 const MAP = 'skips-map-1'
@@ -8,9 +8,8 @@ const CELL = /\/(map\/12\/\d+-\d+\.bin|terrain\/12\/\d+\/\d+\.png)$/
 // Zoom 10 and 11 of the whole terrain rectangle (data.bounds).
 const terrain = (z, x0, x1, y0, y1) => Array.from({ length: x1 - x0 + 1 }, (_, i) => Array.from({ length: y1 - y0 + 1 }, (_, j) => `terrain/${z}/${x0 + i}/${y0 + j}.png`)).flat()
 const FILES = [
-  './', 'index.html', 'style.css', 'app.js', 'map.js', 'offline.js', 'position.js', 'trip.js', 'route.js', 'status.js', 'search.js',
+  './', 'index.html', 'style.css', 'app.js', 'map.js', 'offline.js', 'position.js', 'trip.js', 'route.js', 'status.js', 'search.js', 'sheet.js',
   'data.json', 'icons.svg', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
-  'fonts/signika-latin.woff2', 'fonts/signika-latin-ext.woff2', 'fonts/signika-negative-latin.woff2', 'fonts/signika-negative-latin-ext.woff2',
   'maplibre/maplibre-gl.mjs', 'maplibre/maplibre-gl-worker.mjs', 'maplibre/maplibre-gl.css', 'map/overview.bin',
   ...terrain(10, 544, 547, 360, 363), ...terrain(11, 1088, 1094, 721, 726),
 ]

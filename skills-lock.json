@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "apple-design": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "computedHash": "bb6e41b769c7b7357dfdcb46e03fdb7d3ca38cd2038db848b862acb1e6634ede"
+    },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "a61b5e7e63a43cfe03fd1d2c3dff5edd98efd9ae7d88f4b513129092e82fe515"
+    },
+    "improve-animations": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "computedHash": "2d2a67436bcd74d8eef0dbfaac3072294867aecbf75b4c85cdf2d5ec447612fc"
+    }
+  }
+}

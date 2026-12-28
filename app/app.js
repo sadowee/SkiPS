@@ -1,5 +1,6 @@
 // Screens and the wiring between route, map, position and trip.
-import { buildGraph, findRoute, firstClosed, isUnknown, metres, pointsFor } from './route.js'
+import { buildGraph, createRider, findRoute, firstClosed, isUnknown, mergeSteps, metres, pointsFor } from './route.js'
+import { createSheet } from './sheet.js'
 import { chooseHeading, createPosition, playRoute } from './position.js'
 import { createTrip } from './trip.js'
 import { createStatus, unknownNote } from './status.js'
@@ -13,6 +14,7 @@ const data = await (await fetch('data.json')).json()
 let built
 const graph = () => built ??= buildGraph(data)
 const status = createStatus(data)
+const rider = createRider()
 
 // ---------- small helpers ----------
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
@@ -39,7 +41,7 @@ const pisteName = w => w.name ?? (w.ref ? `Piste ${w.ref}` : w.park ? 'Fun slope
 
 function badge(w) {
   if (w.me) return el('span', 'tile quiet', icon('you'))
-  if (w.level) { const s = el('span', `sign ${CLS[w.level]}${(w.ref?.length ?? 0) > 2 ? ' long' : ''}`); s.append(w.ref || icon('ski')); return s }
+  if (w.level) { const s = el('span', `sign ${CLS[w.level]}${(w.ref?.length ?? 0) > 3 ? ' longer' : (w.ref?.length ?? 0) > 2 ? ' long' : ''}`); s.append(w.ref || icon('ski')); return s }
   if (w.kind in LIFT) return el('span', 'tile lift', icon(liftKind(w)[0]))
   const [cls, name] = PLACE[w.kind] ?? ['quiet', 'walk']
   return el('span', `tile ${cls}`, icon(name))
@@ -159,10 +161,14 @@ function render() {
   const leaving = nav && s !== 'nav' && s !== 'steps'
   const was = shown
   shown = s
+  // Start, End and Back from the preview hand over: see [data-handover] in style.css.
+  if (was !== s) handOver((was === 'route' || was === 'nav') && (s === 'route' || s === 'nav' || s === 'explore'))
   for (const id of ['explore', 'valleys', 'search', 'route', 'nav', 'steps']) $(id).inert = id !== s
   if (s !== 'valleys') $('remove').close()
   if (s !== 'search') $('q').blur()
   // The map takes its new padding first: setting it later would cut short the camera moves below.
+  if (was === 'route' && s !== 'route') sheet.hide()
+  if (s === 'route' && was !== 'route') { atRest = 'middle'; drawn = null; options(false) }
   padding()
   if (leaving) endNav()
   if (s === 'explore') {
@@ -173,29 +179,38 @@ function render() {
   if (s === 'valleys' && was !== 'valleys') { $('fail').textContent = ''; board(); $('valleysback').focus() }
   if (s === 'search' && was !== 'search') openSearch()
   if (s === 'route' && was !== 'route') {
-    $('sheet').classList.remove('full')
     if (from.me && !me) position.start()
     plan()
+    sheet.show('middle')
   }
 }
 
-let padded = ''
-function setPadding(p) {
-  if (!hasMap || JSON.stringify(p) === padded) return
-  padded = JSON.stringify(p)
-  map.setPadding(p)
+let handingOver
+function handOver(on) {
+  clearTimeout(handingOver)
+  document.body.toggleAttribute('data-handover', on)
+  // Gone once it has played, so that panels unhidden later don't replay it.
+  if (on) handingOver = setTimeout(() => document.body.removeAttribute('data-handover'), 600)
 }
 
-function padding() {
-  const wide = innerWidth >= 760, left = wide ? 428 : 0
-  const ends = document.querySelector('.ends').offsetHeight
-  $('route').style.setProperty('--sheet-top', `${ends + 10}px`)
+let padded = ''
+function setPadding(p, refit = false) {
+  if (!hasMap || JSON.stringify(p) === padded) return
+  padded = JSON.stringify(p)
+  map.setPadding(p, { refit })
+}
+
+const wideScreen = () => innerWidth >= 760
+const headerBottom = () => { const card = document.querySelector('.ends'); return card.offsetTop + card.offsetHeight }
+
+function padding(refit) {
+  const wide = wideScreen(), left = wide ? 428 : 0
+  $('route').style.setProperty('--sheet-top', `${headerBottom() + 12}px`)
   if (shown === 'explore') setPadding({ top: 0, bottom: wide ? 0 : $('dock').offsetHeight, left })
   if (shown === 'route') {
-    // The sheet's resting height, worked out rather than measured while it may still be moving.
-    const peek = !$('stuck').hidden ? $('stuck').offsetHeight : $('sheet').classList.contains('short') ? $('sheet').offsetHeight
-      : Math.min($('sheet').classList.contains('tall') ? 500 : 476, innerHeight * (innerHeight <= 700 ? .64 : .6))
-    setPadding({ top: wide ? 0 : ends, bottom: wide ? 0 : peek, left })
+    // Where the sheet comes to rest, not where it is while still moving. Full leaves the camera as it was.
+    const under = !$('stuck').hidden ? $('stuck').offsetHeight : sheet.visible(atRest)
+    setPadding({ top: wide ? 0 : headerBottom(), bottom: wide ? 0 : under, left }, refit)
   }
   if (shown === 'nav') {
     const card = $('next').offsetHeight
@@ -275,6 +290,7 @@ const search = (field, extra = {}) => go('search', { field, under: shown, ...ext
 // ---------- route ----------
 function plan() {
   route = null; waiting = false
+  document.querySelector('.ends').classList.toggle('me', Boolean(from.me))
   $('from').textContent = title(from); $('to').textContent = title(to)
   $('from').setAttribute('aria-label', `From ${title(from)}. Change`)
   $('to').setAttribute('aria-label', `To ${to.kind in LIFT ? liftName(to) : title(to)}. Change`)
@@ -284,15 +300,15 @@ function plan() {
   // A status too old to count is, for routes, no status.
   const known = status.value && !status.value.old ? status.value : null, avoidBlack = $('avoid').checked
   const closed = known && $('avoidclosed').checked && !anyway ? known.closed : undefined
-  $('closedrow').hidden = $('seen').hidden = !known
-  $('sheet').classList.toggle('tall', Boolean(known))
+  $('closedrow').hidden = !known
   if (from.me && !me) {
     waiting = true
     why = gpsError === 'denied' ? 'Location access is off, so choose where you are starting from.'
       : gpsError === 'unsupported' ? 'This browser can’t share your location.'
       : gpsError ? 'Your position can’t be found right now.' : 'Finding your position…'
   } else {
-    start = pointsFor(graph(), from.me ? { at: me.pos } : from)
+    const ride = from.me && rider.on(graph())
+    start = ride ? [ride] : pointsFor(graph(), from.me ? { at: me.pos } : from)
     if (!start.length) {
       waiting = from.me
       why = from.me ? 'You’re not near the pistes.' : `No piste or lift is near ${title(from)}.`
@@ -304,7 +320,8 @@ function plan() {
         const a = from.me ? valleyAt(me.pos) : valleys.get(from.v), b = valleys.get(to.v)
         if (avoidBlack && find(false, closed)) why = 'No way there without a black run.'
         else if (closed && (other = find(avoidBlack))) {
-          const way = closedOn(other.steps, closed)
+          // The lift being ridden is no obstacle.
+          const way = closedOn(other.steps.slice(other.ride ? 1 : 0), closed)
           if (way) stuck = { route: other, way }
           else why = `No open way there as of ${asOf()}.`
         }
@@ -313,8 +330,11 @@ function plan() {
       } else if (!route.steps.length) why = 'You’re already there.'
     }
   }
+  const wasStuck = $('sheet').hidden
   $('stuck').hidden = !stuck
   $('sheet').hidden = Boolean(stuck)
+  // Another panel covers another part of the map: the same route is framed again.
+  if (wasStuck !== Boolean(stuck)) drawn = null
   if (stuck) {
     const way = stuck.way, lift = way.type === 'lift', mark = badge(way)
     mark.classList.add('shut'); mark.setAttribute('aria-hidden', 'true')
@@ -322,7 +342,7 @@ function plan() {
     set($('shutname'), `${lift ? way.name ?? liftKind(way)[1] : pisteName(way)} is closed`)
     set($('shutwhy'), `There is no open way to ${title(to)} without this ${lift ? liftKind(way)[1].toLowerCase() : 'piste'}. Closed as of ${asOf()}.`)
     padding()
-    map.showRoute(stuck.route)
+    draw(stuck.route)
     return
   }
   const ok = !why
@@ -331,30 +351,48 @@ function plan() {
   $('plan').hidden = !ok && !blocked
   $('problem').hidden = ok
   $('pickstart').hidden = start.length > 0
-  for (const n of document.querySelectorAll('#plan > :not(.opts)')) n.hidden = !ok
+  for (const id of ['sum', 'chain', 'climb', 'legs']) $(id).hidden = !ok
+  if (blocked) options(true)
+  const black = $('avoid').checked, shutToo = !$('closedrow').hidden && $('avoidclosed').checked && !anyway
+  set($('moreon'), black && shutToo ? 'Avoiding both' : black ? 'Avoiding black runs' : shutToo ? 'Avoiding closures' : '')
   $('seen').hidden = !ok || !known
   $('sheet').classList.toggle('short', !ok)
   $('grab').hidden = !ok
   set($('why'), why)
+  // The same route again (new status, a switch that changes nothing) leaves the reader's place alone.
+  const same = ok && keyOf(route) === drawn
   if (ok) {
     const lifts = route.steps.filter(s => s.type === 'lift').length
     number($('mins'), duration(route.sec))
-    $('arrive').textContent = `Arrive ${clock(route.sec)}`
-    $('far').textContent = `${dist(route.metres)}, ${lifts} ${lifts === 1 ? 'lift' : 'lifts'}`
+    $('far').textContent = `${dist(route.metres)} · ${lifts} ${lifts === 1 ? 'lift' : 'lifts'} · Arrive\u00a0${clock(route.sec)}`
+    const across = $('chain').scrollLeft, down = $('under').scrollTop
     $('chain').replaceChildren(...chain(route))
-    $('chain').scrollLeft = 0
-    $('climb').replaceChildren(profile(route, 104))
+    $('climb').replaceChildren(profile(route, innerHeight <= 700 ? 80 : 104))
     $('legs').replaceChildren(...legs(route))
-    $('legs').scrollTop = 0
+    $('chain').scrollLeft = same ? across : 0
+    $('under').scrollTop = same ? down : 0
+    fade()
     if (known) {
       const gone = allShut(piecesOf(to)) ? `${to.kind in LIFT ? liftName(to) : title(to)} is closed. ` : '', missing = unknownNote(route.steps, status.value.unknown, { piece, liftLabel, dest: destStep() })
-      $('seen').replaceChildren(gone, ...missing ? [el('b', '', missing)] : [], `Open and closed as of ${asOf()}`)
+      $('seen').replaceChildren(gone, ...missing ? [el('b', '', missing)] : [], `Lifts and pistes checked ${asOf()}`)
     }
   }
   // The map fits inside whatever the panels leave, so it has to know their size first.
   padding()
-  map.showRoute(ok ? route : null)
+  // Back from "it is closed", the sheet comes up from below again.
+  if (wasStuck) sheet.show(atRest)
+  else sheet.update()
+  fitOptions()
+  draw(ok ? route : null)
   if (!ok) map.showItem(to)
+}
+
+let drawn = null
+const keyOf = r => r && `${to.id ?? title(to)} ${Math.round(r.metres)} ${r.steps.map(s => s.id)}`
+function draw(r) {
+  const key = keyOf(r)
+  map.showRoute(r, { fresh: !r || key !== drawn })
+  drawn = key
 }
 
 const unknownStep = s => isUnknown(s, status.value?.unknown)
@@ -368,10 +406,11 @@ const destStep = () => to.kind in LIFT ? { type: 'lift', id: to.id, kind: to.kin
   : to.level ? { type: 'piste', name: to.name, ref: to.ref, on: new Map(piecesOf(to).map(id => [id, length(piece(id))])) } : null
 
 function legs(r, at = -1) {
-  return r.steps.map((s, i) => {
+  const steps = mergeSteps(r.steps, isShut)
+  return steps.map((s, i) => {
     const cls = s.type === 'piste' ? CLS[s.level] : s.type, name = el('span', 'n'), small = el('span', 'sub')
     if (s.type === 'walk') {
-      const n = r.steps[i + 1]
+      const n = steps[i + 1]
       name.textContent = `Walk to ${!n ? title(to) : n.type === 'lift' ? 'the lift' : pisteName(n)}`
     } else if (s.type === 'lift') {
       name.textContent = s.name ?? liftKind(s)[1]
@@ -386,13 +425,20 @@ function legs(r, at = -1) {
   })
 }
 
-// The signs to follow, in order.
+// The signs to follow, in order. Neighbours that look alike are one sign.
 function chain(r) {
-  return r.steps.map(s => {
-    const mark = s.type === 'walk' ? el('span', 'tile quiet', icon('walk')) : shut(badge(s), s)
+  const out = []
+  let drawnMark
+  // Walks are not signed; the steps list has them.
+  for (const s of mergeSteps(r.steps, isShut).filter(s => s.type !== 'walk')) {
+    const mark = shut(badge(s), s)
     mark.setAttribute('aria-hidden', 'true')
-    return el('li', '', mark, el('span', 'sr', s.type === 'walk' ? 'Walk' : s.type === 'lift' ? liftName(s) : `${pisteName(s)}, ${LEVEL[CLS[s.level]]}`))
-  })
+    const name = s.type === 'lift' ? liftName(s) : `${pisteName(s)}, ${LEVEL[CLS[s.level]]}`
+    if (mark.outerHTML === drawnMark) out.at(-1).lastChild.append(`, ${name}`)
+    else out.push(el('li', '', mark, el('span', 'sr', name)))
+    drawnMark = mark.outerHTML
+  }
+  return out
 }
 
 function pointAt(L, m) {
@@ -407,7 +453,7 @@ const metresHigh = e => `${Math.round(e).toLocaleString('en-GB')} m`
 // Climbs and descents of the whole route, coloured by leg (ported from design/wayfinder/maps.py). No names go in here.
 function profile(r, h, { at, marks = true } = {}) {
   const L = r.line, w = chartWidth(), highest = L.reduce((a, b) => b[2] > a[2] ? b : a), top = highest[2], low = Math.min(...L.map(p => p[2]))
-  const t0 = marks ? 22 : 9, X = m => 3 + m / (r.metres || 1) * (w - 6), Y = e => t0 + (top - e) / (top - low || 1) * (h - t0 - (marks ? 22 : 5))
+  const t0 = marks ? 22 : 9, X = m => 2.5 + m / (r.metres || 1) * (w - 5), Y = e => t0 + (top - e) / (top - low || 1) * (h - t0 - (marks ? 22 : 5))
   const line = (a, b) => 'M' + L.filter(p => p[3] >= a - 1 && p[3] <= b + 1).map(p => `${X(p[3]).toFixed(1)} ${Y(p[2]).toFixed(1)}`).join('L')
   const J = 'fill="none" stroke-linejoin="round" stroke-linecap="round"'
   let o = ''
@@ -419,9 +465,11 @@ function profile(r, h, { at, marks = true } = {}) {
     o += `<path ${J} class="${cls}" stroke-width="5"${dash} d="${d}"/>`
   }
   if (marks) {
-    const label = (p, dy, anchor) => `<text x="${Math.min(w, Math.max(0, X(p[3]))).toFixed(0)}" y="${(Y(p[2]) + dy).toFixed(0)}" text-anchor="${anchor}">${metresHigh(p[2])}</text>`
-    o += label(L[0], 21, 'start') + label(highest, -10, X(highest[3]) > w - 40 ? 'end' : X(highest[3]) < 40 ? 'start' : 'middle')
-    if (r.metres - highest[3] > 200) o += label(L.at(-1), 21, 'end')
+    const label = (p, x, y, anchor) => `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="${anchor}">${metresHigh(p[2])}</text>`
+    // Start and end sit on the margins, on one baseline; the highest point stays over its place.
+    const x = X(highest[3]), near = x < 40 ? 'start' : x > w - 40 ? 'end' : 'middle'
+    o += label(L[0], 0, h - 4, 'start') + label(highest, near === 'start' ? 0 : near === 'end' ? w : x, Y(top) - 10, near)
+    if (r.metres - highest[3] > 200) o += label(L.at(-1), w, h - 4, 'end')
   }
   if (at !== undefined) o += `<path ${J} class="veil" stroke-width="8"/><path ${J} class="past" stroke-width="4"/><circle r="7.5" class="you" stroke-width="3"/>`
   const t = document.createElement('template')
@@ -436,38 +484,57 @@ function profile(r, h, { at, marks = true } = {}) {
   return node
 }
 
-// ---------- the sheet: tap or drag between peek and full ----------
-function expand(full) {
-  $('sheet').classList.toggle('full', full)
-  $('grab').setAttribute('aria-expanded', full)
-  $('grab').setAttribute('aria-label', full ? 'Show less' : 'Show more')
+// ---------- the route sheet: low, middle, full ----------
+const room = () => innerHeight - headerBottom() - 220
+function heights() {
+  const box = $('sheet'), pad = parseFloat(getComputedStyle(box).scrollPaddingBottom) || 16
+  const end = node => node.offsetTop + node.offsetHeight + pad
+  const section = $('opts').hidden ? $('more') : $('opts')
+  // Only a sentence to say: one height, its own.
+  if (box.classList.contains('short')) return { middle: end($('plan').hidden ? $('problem') : section) }
+  const low = end($('sum'))
+  // A short screen never rests with the Options row half under the home bar: it stays just below the edge.
+  const cut = end($('more')) > room() && $('more').offsetTop < room()
+  return { low, middle: Math.max(low, cut ? $('more').offsetTop : Math.min(end(section), room())), full: Infinity }
 }
-let drag = null, dragged = false
-for (const handle of [$('grab'), document.querySelector('.sum')]) {
-  handle.onpointerdown = e => {
-    drag = { y: e.clientY, h: $('sheet').offsetHeight, moved: 0 }; dragged = false
-    handle.setPointerCapture(e.pointerId)
-  }
-  handle.onpointermove = e => {
-    if (!drag || innerWidth >= 760) return
-    drag.moved = e.clientY - drag.y
-    if (Math.abs(drag.moved) < 6) return
-    dragged = true
-    $('sheet').classList.add('drag')
-    $('sheet').style.height = `${Math.min(innerHeight - 100, Math.max(200, drag.h - drag.moved))}px`
-  }
-  handle.onpointerup = handle.onpointercancel = () => {
-    if (!drag) return
-    $('sheet').classList.remove('drag'); $('sheet').style.height = ''
-    if (dragged && Math.abs(drag.moved) > 30) expand(drag.moved < 0)
-    drag = null
-  }
+// Open switches that don't fit whole above the home bar at the middle stop: all the way up.
+function fitOptions() {
+  const pad = parseFloat(getComputedStyle($('sheet')).scrollPaddingBottom) || 16
+  if (!$('opts').hidden && sheet.stop === 'middle' && !$('sheet').classList.contains('short') && $('opts').offsetTop + $('opts').offsetHeight + pad > room()) sheet.to('full')
 }
-$('grab').onclick = () => { if (!dragged) expand(!$('sheet').classList.contains('full')); dragged = false }
+let atRest = 'middle'
+const sheet = createSheet($('sheet'), {
+  heights, scroller: $('under'), fixed: wideScreen,
+  onSettle(stop) {
+    $('grab').setAttribute('aria-expanded', stop === 'full')
+    $('grab').setAttribute('aria-label', stop === 'full' ? 'Show less' : 'Show more')
+    if (stop === 'full') return
+    atRest = stop
+    if (shown === 'route') padding(true)
+  },
+})
+$('grab').onclick = () => sheet.to(sheet.stop === 'middle' ? 'full' : 'middle')
+
+function options(open) {
+  $('opts').hidden = !open
+  $('more').setAttribute('aria-expanded', open)
+}
+$('more').onclick = () => {
+  const open = $('opts').hidden
+  options(open)
+  padding(true)
+  sheet.update()
+  fitOptions()
+}
+
+// A soft edge says there are more signs to the side.
+function fade() { const c = $('chain'); c.classList.toggle('fade', c.scrollWidth - c.clientWidth - c.scrollLeft > 1) }
+$('chain').onscroll = fade
 
 // ---------- position ----------
 position.onFix(fix => {
   me = fix; gpsError = null
+  rider.add(fix)
   $('mine').classList.add('on')
   if (!load('skips-picked', false)) { const v = valleyAt(fix.pos); if (v && v !== valley) setValley(v) }
   if (nav) { if (!nav.preview) { nav.problem = ''; feed(fix) } return }
@@ -518,7 +585,8 @@ function start() {
   const all = status.value?.closed ?? new Set()
   nav.seen = new Set(all)
   nav.closed = new Set(anyway || !$('avoidclosed').checked ? [] : all)
-  nav.trip = createTrip({ graph: graph(), route, to, avoidBlack: $('avoid').checked, closed: nav.closed })
+  // A preview is skied by no one, so it must not mix with where the phone really is.
+  nav.trip = createTrip({ graph: graph(), route, to, avoidBlack: $('avoid').checked, closed: nav.closed, rider: preview ? undefined : rider })
   offline.then(o => o.saveCells([...new Set(route.line.map(cellOf))])).catch(e => console.warn('Route not saved:', e))
   awake()
   go('nav')
@@ -552,7 +620,8 @@ function feed(fix) {
   const t = nav.trip.update(fix)
   nav.fix = fix; nav.t = t
   if (t.rerouted) {
-    say('New route from where you are.')
+    const { ride } = nav.trip.route
+    say(ride ? `New route from the top of ${liftName(ride)}.` : 'New route from where you are.')
     newRoute(nav.trip.route)
   }
   if (t.state === 'on' || t.state === 'arrived') remember(t.at)
@@ -585,10 +654,10 @@ function statusOnTheWay() {
   const at = nav.t?.at ?? 0, way = closedOn(nav.trip.route.steps.filter(s => s.to > at), fresh)
   if (!way) return
   const name = way.type === 'lift' ? liftName(way) : pisteName(way), pos = nav.t?.pos ?? nav.trip.route.line[0].slice(0, 2)
-  const next = avoid && findRoute(graph(), pointsFor(graph(), { at: pos }), pointsFor(graph(), to), { avoidBlack: $('avoid').checked, closed: nav.closed })
+  const next = avoid && findRoute(graph(), nav.trip.from(), pointsFor(graph(), to), { avoidBlack: $('avoid').checked, closed: nav.closed })
   if (next) {
     say(`${name} has closed. This is a new route.`)
-    nav.trip = createTrip({ graph: graph(), route: next, to, avoidBlack: $('avoid').checked, closed: nav.closed })
+    nav.trip = createTrip({ graph: graph(), route: next, to, avoidBlack: $('avoid').checked, closed: nav.closed, rider: nav.trip.rider })
     newRoute(next)
     if (nav.preview) { nav.player.stop(); nav.player = playRoute(next, feed); paused() }
   } else say(avoid ? `${name} has closed. There is no other open way.` : `${name} has closed.`)
@@ -605,7 +674,8 @@ function card(t) {
   const distance = next || riding ? t.stepLeft : t.left.metres
   const parts = dist(distance).split(' ')
   number($('togo'), parts)
-  const boarding = riding && t.at - step.from < 40
+  // A route that starts on a lift starts with the skier already sitting on it.
+  const boarding = riding && t.at - step.from < 40 && !(nav.trip.route.ride && step === steps[0])
   const key = `${steps.indexOf(step)}${boarding}`
   if (nav.key === key) return
   nav.key = key
@@ -708,15 +778,18 @@ function paused() {
 
 // ---------- theme ----------
 const root = document.documentElement, scheme = matchMedia('(prefers-color-scheme: dark)')
+// Light from 7 to 18, the phone's own setting otherwise. index.html does the same before the first paint.
+const byDefault = () => { const h = new Date().getHours(); return (h < 7 || h >= 18) && scheme.matches }
+const followClock = () => { if (!chosen() && byDefault() !== (root.dataset.theme === 'dark')) theme(byDefault()) }
 function theme(dark) {
   root.dataset.theme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name=theme-color]').content = dark ? '#16223A' : '#FFFFFF'
+  document.querySelector('meta[name=theme-color]').content = dark ? '#1C1C1E' : '#FFFFFF'
   $('theme').replaceChildren(icon(dark ? 'sun' : 'moon'))
   $('theme').setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode')
   map.setTheme(dark)
 }
 const chosen = () => { try { return localStorage.getItem('skips-theme') } catch { return null } }
-scheme.addEventListener('change', e => { if (!chosen()) theme(e.matches) })
+scheme.addEventListener('change', followClock)
 $('theme').onclick = () => {
   const dark = root.dataset.theme !== 'dark'
   save('skips-theme', dark ? 'dark' : 'light')
@@ -765,7 +838,7 @@ $('wherenext').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (nav) awake() })
 let pending = null
 addEventListener('popstate', () => { const next = pending; pending = null; (next ?? render)() })
-addEventListener('resize', padding)
+addEventListener('resize', () => { padding(); sheet.update(false); fade() })
 // Buttons over the map sit above the bottom panel, whatever its height.
 for (const id of ['dock', 'dash']) new ResizeObserver(() => { if ($(id).offsetHeight) document.body.style.setProperty(`--${id}`, `${$(id).offsetHeight}px`) }).observe($(id))
 
@@ -914,8 +987,8 @@ status.onChange(() => {
 })
 valleyButton()
 // Shown again too: the day may have turned since.
-document.addEventListener('visibilitychange', () => { refresh(); showStatus() })
-setInterval(() => { refresh(); showStatus() }, 10000)
+document.addEventListener('visibilitychange', () => { refresh(); showStatus(); followClock() })
+setInterval(() => { refresh(); showStatus(); followClock() }, 10000)
 addEventListener('online', () => refresh(true))
 refresh()
 
@@ -943,7 +1016,7 @@ try {
   if (nav) { map.showRoute(route, { fit: false }); map.startNav(); if (nav.t) steer() }
   else {
     if (me) map.setMe({ pos: me.pos, heading: me.course, accuracy: me.accuracy })
-    if (shown === 'route') plan()
+    if (shown === 'route') { drawn = null; plan() }
     else map.home(valley)
   }
 } catch (e) {
