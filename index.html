@@ -39,14 +39,6 @@
     <button id="mine" aria-label="Go to my position"><svg class="i" aria-hidden="true"><use href="icons.svg#you"/></svg></button>
     <button class="party-open" aria-label="Group" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#people"/></svg></button>
   </div>
-  <div id="dock" class="dock">
-    <button id="where" class="go where"><svg class="i" aria-hidden="true"><use href="icons.svg#search"/></svg>Where to?</button>
-    <div class="kinds">
-      <button data-kind="piste"><span class="sign intermediate"><svg class="i" aria-hidden="true"><use href="icons.svg#ski"/></svg></span>Pistes</button>
-      <button data-kind="lift"><span class="tile lift"><svg class="i" aria-hidden="true"><use href="icons.svg#gondola"/></svg></span>Lifts</button>
-      <button data-kind="hut"><span class="tile hut"><svg class="i" aria-hidden="true"><use href="icons.svg#hut"/></svg></span>Huts</button>
-    </div>
-  </div>
 </div>
 
 <div id="valleys" class="screen" inert>
@@ -67,18 +59,30 @@
 </div>
 
 <div id="search" class="screen" inert>
-  <div class="search">
+  <section id="finder" class="finder" aria-label="Search">
+    <button id="pull" class="grab" aria-label="Show more" aria-expanded="false"></button>
     <h1 class="sr">Search</h1>
-    <div class="field">
-      <button id="searchback" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg></button>
-      <input id="q" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
-      <button id="wipe" aria-label="Clear"><svg class="i" aria-hidden="true"><use href="icons.svg#close"/></svg></button>
+    <div id="bar" class="bar">
+      <div class="field">
+        <svg class="i" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <input id="q" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Where to?" aria-label="Where to?" tabindex="-1">
+        <button id="wipe" aria-label="Clear" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#close"/></svg></button>
+      </div>
+      <button id="where" aria-label="Where to?"></button>
+      <button id="searchback">Cancel</button>
     </div>
-    <div class="tabs">
-      <button data-kind="">All</button><button data-kind="piste">Pistes</button><button data-kind="lift">Lifts</button><button data-kind="hut">Huts</button>
+    <div id="slot" class="slot">
+      <div class="kinds">
+        <button data-kind="piste"><svg class="i" aria-hidden="true"><use href="icons.svg#ski"/></svg>Pistes</button>
+        <button data-kind="lift"><svg class="i" aria-hidden="true"><use href="icons.svg#gondola"/></svg>Lifts</button>
+        <button data-kind="hut"><svg class="i" aria-hidden="true"><use href="icons.svg#hut"/></svg>Huts</button>
+      </div>
+      <div id="tabs" class="tabs">
+        <button data-kind="">All</button><button data-kind="piste">Pistes</button><button data-kind="lift">Lifts</button><button data-kind="hut">Huts</button>
+      </div>
     </div>
     <div id="hits" class="hits"></div>
-  </div>
+  </section>
 </div>
 
 <div id="route" class="screen" inert>
