@@ -407,7 +407,7 @@ function element(html, size) {
   return e
 }
 const ARROW = 'M0-40 34 26Q36 33 28 31L0 18-28 31Q-36 33-34 26Z'
-const arrowSvg = `<svg width="84" height="84" viewBox="-52 -52 104 104" aria-hidden="true"><defs><radialGradient id="sk-under"><stop offset=".4" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle r="52" fill="url(#sk-under)"/><path d="${ARROW}" fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="${ARROW}" fill="${ACCENT}"/><path d="M0-40 34 26Q36 33 28 31L0 18Z" fill="#0850BD"/></svg>`
+const arrowSvg = `<svg width="71" height="71" viewBox="-52 -52 104 104" aria-hidden="true"><defs><radialGradient id="sk-under"><stop offset=".4" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle r="52" fill="url(#sk-under)"/><path d="${ARROW}" fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="${ARROW}" fill="${ACCENT}"/><path d="M0-40 34 26Q36 33 28 31L0 18Z" fill="#0850BD"/></svg>`
 const coneSvg = '<svg width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><defs><radialGradient id="sk-cone" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="58"><stop offset=".1" style="stop-color:var(--sk-cone)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--sk-cone)" stop-opacity="0"/></radialGradient></defs><path d="M0 0-31-49Q0-66 31-49Z" fill="url(#sk-cone)"/></svg>'
 const dotSvg = `<svg width="30" height="30" viewBox="-15 -15 30 30" role="img" aria-label="You are here"><circle r="13" cy="1" fill="#000" opacity=".2"/><circle r="12" fill="#fff"/><circle r="8.5" fill="${ACCENT}"/></svg>`
 // Start and destination: the body is currentColor, edge and centre --sk-pin-in.
@@ -528,11 +528,13 @@ ${credit} a::after{inset:-15px 0}
   const marker = (html, size, options) => new gl.Marker({ element: element(html, size), subpixelPositioning: true, opacityWhenCovered: '1', ...options })
   const cone = marker(coneSvg, 120, { rotationAlignment: 'map', pitchAlignment: 'map' })
   const dot = marker(dotSvg, 30)
-  const arrow = marker(arrowSvg, 84, { rotationAlignment: 'map', pitchAlignment: 'viewport' })
+  const arrow = marker(arrowSvg, 71, { rotationAlignment: 'map', pitchAlignment: 'viewport' })
   const startMark = marker(startSvg, 24)
   const endMark = new gl.Marker({ element: element(pinSvg, 36), anchor: 'bottom', offset: [0, 4], subpixelPositioning: true, opacityWhenCovered: '1' })
   endMark.getElement().style.height = '52px'
   const put = (m, pos) => m.setLngLat(ll(pos)).addTo(map)
+  // You stay on top of the others.
+  for (const e of [dot, arrow, endMark]) e.getElement().style.zIndex = 1
   markTheme()
   const setPin = (pos, start) => {
     if (pos) put(endMark, pos)
@@ -999,7 +1001,47 @@ ${credit} a::after{inset:-15px 0}
     map.easeTo({ pitch: 0, bearing: 0, zoom: 14.5, padding: pad, duration: reduced() ? 0 : 800 })
   }
 
+  // ---- the family: a grey circle each, gliding between what they send ----
+  const persons = new Map(), onMember = []
+  const addPerson = id => {
+    const box = element('<button class="member" type="button"><span></span></button><span class="member-name"></span>', 48)
+    const p = { box, button: box.firstChild, label: box.lastChild, marker: new gl.Marker({ element: box, subpixelPositioning: true, opacityWhenCovered: '1' }), pos: null, frame: 0 }
+    // Only the circle catches the tap, and the map under it never hears of it.
+    p.button.onclick = e => { e.stopPropagation(); for (const fn of onMember) fn(id) }
+    persons.set(id, p)
+    return p
+  }
+  const movePerson = (p, to) => {
+    cancelAnimationFrame(p.frame)
+    const from = p.pos, start = performance.now()
+    if (!from || reduced() || document.hidden) return p.marker.setLngLat(ll(p.pos = to))
+    const tick = now => {
+      const t = clamp((now - start) / 1000, 0, 1)
+      p.marker.setLngLat(ll(p.pos = [lerp(from[0], to[0], t), lerp(from[1], to[1], t)]))
+      if (t < 1) p.frame = requestAnimationFrame(tick)
+    }
+    p.frame = requestAnimationFrame(tick)
+  }
+  const setMembers = list => {
+    for (const [id, p] of persons) if (!list.some(m => m.id === id)) { cancelAnimationFrame(p.frame); p.marker.remove(); persons.delete(id) }
+    for (const m of list) {
+      const known = persons.get(m.id), p = known ?? addPerson(m.id)
+      p.button.firstChild.textContent = m.letter
+      p.button.setAttribute('aria-label', m.name)
+      p.label.textContent = m.name
+      p.box.classList.toggle('faded', m.faded)
+      if (!known || m.pos[0] !== p.to[0] || m.pos[1] !== p.to[1]) movePerson(p, p.to = m.pos)
+      if (!known) p.marker.addTo(map)
+    }
+  }
+
   return {
+    setMembers,
+    onMember: fn => onMember.push(fn),
+    flyTo(pos) {
+      lastFit = null
+      map.easeTo({ center: ll(pos), zoom: Math.max(map.getZoom(), 15.2), padding: pad, duration: reduced() ? 0 : 900 })
+    },
     onPick: fn => onPick.push(fn),
     onPan: fn => onPan.push(fn),
     setTheme(d) {
@@ -1039,7 +1081,11 @@ ${credit} a::after{inset:-15px 0}
     startNav, stopNav, nav,
     follow(on) {
       if (!navigating) return
-      if (on && !following) { held = false; s.camBearing = s.target; glideIn(700) }
+      if (on && !following) {
+        held = false; s.camBearing = s.target; glideIn(700)
+        // One soft pulse as the camera lands on the skier.
+        if (!reduced()) arrow.getElement().firstChild?.animate([{ transform: 'none' }, { transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 300, delay: 700, easing: 'ease-in-out' })
+      }
       else if (!on) { following = false; blend = null }
     },
   }

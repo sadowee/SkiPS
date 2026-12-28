@@ -18,7 +18,7 @@ Weights 400 and 600. 700 only for the main number. Numbers that change use tabul
 
 ## Space, shape
 - Gaps: `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16, `--s5` 24. Side margin 16.
-- Radius: `--r-sheet` 28, `--r` 16 for cards and buttons, `--r-icon` 8 for small icons. Piste signs are round.
+- Radius: `--r-sheet` 28, `--r` 16 for cards and buttons, `--r-nav` 12 for the navigation card, `--r-icon` 8 for small icons. Piste signs are round.
 - Touch: `--touch` 48, during navigation `--touch-nav` 56.
 - Safe areas: `--safe-top` and `--safe-bottom` are the phone's own insets, nothing else. The map ignores them. A control at
   the top edge adds `--safe-top` once; nothing guesses the height of a status bar.
@@ -31,7 +31,7 @@ Weights 400 and 600. 700 only for the main number. Numbers that change use tabul
 | `--solid` | #FFFFFF | #1C1C1E | full-screen panels |
 | `--fill` | #767680 12% | #767680 28% | quiet buttons, fields, grouped rows |
 | `--label` | #1C1C1E | #FFFFFF | text |
-| `--label-2` | #545458 | #C7C7CC | second lines; strong enough to read on the translucent surface |
+| `--label-2` | #545458 | #E5E5EA | second lines; strong enough to read on the translucent surface |
 | `--separator` | #3C3C43 18% | #FFFFFF 14% | hairlines, inset to the text |
 | `--accent` | #0A66F0 | #0A66F0 | the one primary action, and you on the map |
 | `--switch-on` | #636366 | #8E8E93 | the track of a switch that is on; off is `--fill`, the knob always white |
@@ -58,8 +58,16 @@ speed; the rest is short.
 | Preview | camera flies to the route (900 ms), then the route draws in (800 ms), then its signs fade in |
 | Start | the header leaves up and the sheet down (200 ms), then the navigation panels come in (300 ms); the camera tilts with you on screen all the way |
 
+| Re-centre | enters with scale and fade; tapped, it presses to 0.92, its arrow shoots up and the pill shrinks towards you (280 ms), then your arrow pulses once |
+
 Reduced motion: no movement, a 150 ms fade.
 
 ## Screens
+- **Group.** A full-screen panel on `--surface` with `--blur`, see-through but readable, over explore or
+  navigation. Others are 32px neutral grey (`--lift`)
+  monogram circles with a white ring and their name; faded after 2 minutes without news. Never a piste colour or the accent.
 - **Route preview.** Header card: back, from, to. Sheet stops: *low* (time and Start), *middle* (adds the signs, the elevation
   profile, the status, Options), *full* (adds the steps). Neighbouring steps with the same sign are shown once.
+- **Navigation.** One card floating under the status bar, at most 100 px: badge, distance, instruction, then a 28 px *Then*
+  row; alerts are a row inside it. Only the badge and signs carry colour. Speed is a 60 px circle. Re-centre is a 40 px pill
+  (48 to hit) with no outline. Bottom panel: time, End in `--red-text`. Every floating box uses the surface.
