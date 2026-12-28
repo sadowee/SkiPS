@@ -42,18 +42,19 @@
 </div>
 
 <div id="valleys" class="screen" inert>
-  <div class="board">
-    <header><button id="valleysback" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg></button><h1>Valleys</h1></header>
+  <section id="board" class="board" aria-labelledby="valleystitle">
+    <div class="grab" aria-hidden="true"></div>
+    <header><h1 id="valleystitle">Valleys</h1><button id="valleysback" aria-label="Close"><svg class="i" aria-hidden="true"><use href="icons.svg#close"/></svg></button></header>
     <p class="when" id="when"></p>
+    <p class="hint">Save a valley to use it without internet.</p>
     <p class="fail" id="fail" role="alert"></p>
     <p class="sr" id="saidsave" role="status"></p>
-    <div class="line heads" id="boardhead" aria-hidden="true"><span>Valley</span><span>Lifts</span><span>Pistes</span><span>Save</span></div>
     <div id="boardlist" class="boardlist"></div>
-  </div>
+  </section>
   <dialog id="remove" class="ask" aria-labelledby="removetext">
     <form method="dialog">
       <p id="removetext"></p>
-      <div class="pair"><button class="go" value="remove">Remove</button><button class="stop" value="keep" autofocus>Keep</button></div>
+      <div class="pair answers"><button class="harm" value="remove">Remove</button><button value="keep" autofocus>Keep</button></div>
     </form>
   </dialog>
 </div>
@@ -209,7 +210,7 @@
   <dialog id="leaveask" class="ask" aria-labelledby="leavetext">
     <form method="dialog">
       <p id="leavetext">Leave this group? Your position is removed for everyone.</p>
-      <div class="pair"><button class="go" value="leave">Leave</button><button class="stop" value="stay" autofocus>Stay</button></div>
+      <div class="pair answers"><button class="harm" value="leave">Leave</button><button value="stay" autofocus>Stay</button></div>
     </form>
   </dialog>
 </div>
