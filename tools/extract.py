@@ -5,7 +5,7 @@ The extract is Geofabrik's north-east Italy, downloaded by hand (with its .md5) 
 https://download.geofabrik.de/europe/italy/nord-est/nord-est-261226.osm.pbf, 629 MB (a later date works the same).
 Needs numpy; 4 processes.
 Keeps what touches the terrain rectangle; buildings, streams and small roads only within about 3 km of a lift
-or piste. The extract ends at the Austrian border. The file is only ever parsed, and every length is checked.
+or piste. Also writes <raw folder>/ski.json: everything tagged for skiing, for tools/build.py. The extract ends at the Austrian border. The file is only ever parsed, and every length is checked.
 """
 import json, multiprocessing, struct, sys, zlib
 from pathlib import Path
@@ -34,6 +34,10 @@ def layer(t, way):
 def is_small(t):
     """Wanted only near a slope."""
     return layer(t, True) in ("building", "stream") or t.get(b"highway") in SMALL
+
+def is_ski(t):
+    return (any(k.startswith((b"piste:", b"disused:piste:")) for k in t) or b"aerialway" in t
+            or t.get(b"railway") == b"funicular" or t.get(b"route") == b"piste")
 
 # --- protobuf ---
 def varint(b, i):
@@ -163,7 +167,8 @@ def tags(d, strings):
 def read_ways(at):
     """Pass 2: wanted ways touching the rectangle, and every wanted relation."""
     strings, groups, _ = block(at)
-    keys = {i for i, s in enumerate(strings) if s in KEYS}
+    keys = {i for i, s in enumerate(strings)
+            if s in KEYS or s in (b"aerialway", b"railway", b"route") or s.startswith((b"piste:", b"disused:piste:"))}
     ways, rels = [], []
     for g in groups:
         for num, v in fields(g):
@@ -171,14 +176,14 @@ def read_ways(at):
             d = dict(fields(v))
             if keys.isdisjoint(small_list(d.get(2, b""))): continue
             t = tags(d, strings)
-            if not (kind := layer(t, num == 3)): continue
-            if num == 3:
-                ways.append((d[1], kind, t, d.get(8, b"")))
-            else:
-                ids = np.cumsum(signed(packed(d.get(9, b""))))
-                members = [(int(i), strings[r].decode("utf-8", "replace")) for i, r, ty in
-                           zip(ids, small_list(d.get(8, b"")), small_list(d.get(10, b""))) if ty == 1]
-                if members: rels.append((d[1], kind, t, members))
+            for kind in filter(None, (layer(t, num == 3), "ski" if is_ski(t) else None)):
+                if num == 3:
+                    ways.append((d[1], kind, t, d.get(8, b"")))
+                else:
+                    ids = np.cumsum(signed(packed(d.get(9, b""))))
+                    members = [(int(i), strings[r].decode("utf-8", "replace")) for i, r, ty in
+                               zip(ids, small_list(d.get(8, b"")), small_list(d.get(10, b""))) if ty == 1]
+                    if members: rels.append((d[1], kind, t, members))
     return touching(ways), rels
 
 def touching(ways):
@@ -265,7 +270,7 @@ def main(pbf, raw):
         ok = (ci >= 0) & (cj >= 0) & (ci < 100) & (cj < 100)
         return [{"lat": y, "lon": x} for y, x in zip(a.tolist(), o.tolist())], bool(mask[ci[ok], cj[ok]].any())
 
-    out = {k: [] for k in ("wood", "rock", "water", "town", "road", "stream", "building", "peak")}
+    out = {k: [] for k in ("wood", "rock", "water", "town", "road", "stream", "building", "peak", "ski")}
     out["peak"] = peaks
     for wid, kind, t, r in ways:
         geometry, near = place(r)
@@ -282,7 +287,7 @@ def main(pbf, raw):
             out[kind].append({"type": "relation", "id": rid, "tags": text(t), "members": got})
     (raw / "base").mkdir(parents=True, exist_ok=True)
     for name, elements in out.items():
-        (raw / "base" / f"{name}.json").write_text(json.dumps({"elements": elements}, ensure_ascii=False, separators=(",", ":")))
+        (raw / ("ski.json" if name == "ski" else f"base/{name}.json")).write_text(json.dumps({"elements": elements}, ensure_ascii=False, separators=(",", ":")))
         print(name, len(elements), flush=True)
 
 if __name__ == "__main__":

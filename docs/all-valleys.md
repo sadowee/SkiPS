@@ -16,6 +16,7 @@ Area: zoom 12 tiles covering 46.25 to 46.85 N, 11.30 to 12.45 E.
 - `bounds`: `[[south, west], [north, east]]` of the terrain rectangle.
 - `valleys`: `[{id: "3", name: "Alta Badia", at: [lat, lon], box: [[s, w], [n, e]], cells: ["2184-1446", ...]}]`. `box` frames the valley's lifts and pistes. `cells` are the zoom 12 tiles (`x-y`) within about 1.5 km of them.
 - every lift, piste and place: `v`, its valley id. Lifts and pistes: `dss`, a list of official ids without the common part (`"3_331"`), only where the match is certain; absent means status unknown. A wrong match is worse than none.
+- lifts may be of kind `funicular`. Pistes may have `park: true` (a fun slope: findable, a start or destination, never a way through). Lifts and pistes may have `alt`, a string of other names as on places.
 - `roads` is dropped if nothing uses it.
 
 `app/map/overview.bin` (zoom 8 to 11) and `app/map/12/<x>-<y>.bin` (that tile with its zoom 13 and 14 children): the base map as vector tiles. File = gzip of: uint32 little-endian header length, header JSON `{"z/x/y": [offset, length]}` with offsets from the end of the header, then the tiles. Each tile is a standard Mapbox Vector Tile (version 2, extent 4096, a small buffer) with one layer named `base`, whose features carry the same properties as today's `basemap.geojson` (`k`, `c`, `name`, `ele`, `big`).
@@ -45,6 +46,6 @@ export function createStatus(data)  // {value: result | null, load(): Promise<bo
 Drawn in `design/all-valleys/` (canvas page "All valleys"). Nothing here is built before the user approves it.
 - The valley button at the top of the explore map: "Alta Badia", under it "43 of 47 lifts open". It opens **Valleys**: all 12 with lifts and pistes open, saved or "Save for offline", and "Checked today 14:05 · Dolomiti Superski".
 - The chosen valley is remembered and saves itself for offline use. Starting a trip saves the cells along the route.
-- Search covers all valleys, nearest or chosen valley first; a closed result says "Closed".
+- Search covers all valleys, nearest or chosen valley first; a closed result says "Closed". A village typed by name is followed by its lifts, big ones first; their second line says "Gondola from Corvara in Badia". A lift belongs to the village within 650 m of its bottom station (a hamlet: 300 m), else to one within 300 m of its top ("to"). Nameless lifts (beginner carpets) and unnamed pieces are not listed.
 - Routes avoid what is closed. "Avoid what is closed" sits under "Avoid black runs", on by default, shown once a status is known. If only a closed lift stands in the way, the app says so.
 - Status older than today is shown as old. Without any status the app works as before and says nothing about closures.

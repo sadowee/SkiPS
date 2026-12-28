@@ -46,8 +46,8 @@ test('no official record is attached far from where it is', () => {
 
 // Official records that found their line, per valley 1 to 12, when this was written.
 const FLOOR = {
-  lifts: [34, 32, 46, 74, 50, 22, 28, 34, 20, 25, 21, 23],
-  pistes: [75, 47, 87, 163, 69, 38, 52, 73, 33, 42, 50, 46],
+  lifts: [34, 32, 47, 76, 49, 22, 28, 34, 20, 24, 21, 23],
+  pistes: [78, 50, 90, 165, 71, 38, 66, 74, 33, 45, 54, 46],
 }
 
 test('matching does not get worse', () => {
@@ -77,7 +77,7 @@ const ONCE_WRONG = {
   32123154: '6_612505', 1122492145: '6_65186381', 51997472: '6_65186381',
   58178098: '9_216282', 58178116: '9_216283', 202673289: '9_216266', 1024634309: '9_216267',
   1580241665: '2_3279', 106092217: '2_1778593535', 746140005: '8_184922', 904548210: '8_40572335',
-  678450750: '4_216140', 48800393: '3_609792', 32150679: '3_215733', 144922214: '1_215898', 1131551147: '',
+  678450750: '4_216140', 48800393: '3_215736 3_609792', 32150679: '3_215733', 144922214: '1_215898', 1131551147: '',
   49358896: '1_215848 1_30683525', 99343073: '', 767865776: '', 374172319: '1_215923', 329615097: '5_182269', 30075934: '3_215752', 30075938: '3_215731', 913615878: '',
 }
 
@@ -96,7 +96,7 @@ const whole = s => s.replace(/\(.*?\)/g, '').toLowerCase().replace(/ä/g, 'ae').
 test('a piece named like one of its records carries none named otherwise', () => {
   const names = JSON.parse(readFileSync(at('names.json'))) // the official titles, written by tools/build.py
   const bad = data.pistes.filter(p => {
-    if (!p.name || !p.dss) return false
+    if (!p.name || !p.dss || p.id === 48800393) return false // one line, two official runs: also Pralongià - San Cassiano
     const same = p.dss.filter(i => names[i].some(n => whole(n) === whole(p.name)))
     return same.length > 0 && same.length < p.dss.length
   })
@@ -141,4 +141,54 @@ test('touching pieces of one name and number are not left mixed', () => {
     if (!b.dss && a.name === b.name && a.ref === b.ref && a.level === b.level && a.v === b.v && touch(a, b)) left.push(`${a.name} ${a.id} ${b.id}`)
   }
   assert.deepEqual(left, [])
+})
+
+const piste = id => data.pistes.find(p => p.id === id), lift = id => data.lifts.find(l => l.id === id)
+
+test('slopes and links that are tagged otherwise in OpenStreetMap are in', () => {
+  assert.equal(piste(49248795), undefined) // a path along Lendina, which is there already
+  for (const id of [776226816, 498827778, 1135192878]) assert.ok(piste(id), `${id}`) // downhill;sled, "yes", a connection
+  for (const id of [119438623, 405753291]) assert.equal(piste(id), undefined, `${id} is a road`)
+})
+
+test('lifts and pistes that are gone or being built are left out', () => {
+  for (const id of [1054631065, 1054631063, 1479343518, 25931352, 142074857]) assert.equal(lift(id), undefined, `${id}`)
+  for (const id of [208446692, 1597387738, 909087150]) assert.equal(piste(id), undefined, `${id}`)
+})
+
+test('a second name is never the name of another run', () => {
+  assert.equal(piste(52331809).alt ?? '', '')   // Sanon 1, called "Sanon 2" in English by mistake
+  assert.doesNotMatch(piste(851571521).alt ?? '', /Prati/)
+})
+
+test('parks are marked, and only those with an official record', () => {
+  const parks = data.pistes.filter(p => p.park)
+  assert.deepEqual(parks.filter(p => !p.dss).map(p => p.id), [])
+  assert.deepEqual(piste(920996108).dss, ['3_215734'])
+  assert.ok(piste(920996108).park)
+  assert.match(piste(255023825).alt, /Goldknopf/)
+})
+
+test('railways a skier takes are lifts', () => {
+  for (const [id, dss] of [[386837388, '4_363'], [30074441, '3_331'], [30213571, '4_358']]) {
+    const l = lift(id)
+    assert.equal(`${l.kind} ${l.dss} ${l.two}`, `funicular ${dss} true`)
+  }
+  const { line } = lift(386837388) // stitched from its pieces, bottom to top
+  assert.ok(line.at(-1)[2] - line[0][2] > 700)
+})
+
+test('a route relation names its unnamed pieces', () => assert.equal(piste(673609558).ref, '25'))
+
+test('other names never repeat the name', () => {
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const bad = [...data.lifts, ...data.pistes].filter(x => x.alt && x.name && x.alt.split(' / ').some(a => plain(a) === plain(x.name)))
+  assert.deepEqual(bad.map(x => `${x.id} ${x.name}: ${x.alt}`), [])
+})
+
+test('slopes matched by hand keep their line', () => {
+  for (const [id, want] of [[374172311, '1_215836'], [238192362, '7_182959'], [773742065, '7_84479488'], [231609291, '7_71823328'],
+    [982919761, '2_1458476'], [1349462067, '2_1458477'], [245598090, '7_183145'], [249373839, '10_215945'], [654261088, '11_1798219716 11_187547']]) {
+    assert.equal(piste(id).dss.join(' '), want, `${id}`)
+  }
 })

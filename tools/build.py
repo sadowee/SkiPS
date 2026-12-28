@@ -1,10 +1,10 @@
 """Turn the raw downloads into app/data.json (all 12 valleys) and test/official.json.
 
-Usage: python3 tools/build.py <raw folder>      (filled by tools/fetch.py; needs numpy and Pillow)
+Usage: python3 tools/build.py <raw folder>      (filled by tools/fetch.py and extract.py; needs numpy and Pillow)
 Prints, per valley, how many official lifts and slopes found their line, and what did not.
 Writes <raw folder>/matches.tsv, one line per official record matched, for checking by hand.
 """
-import collections, json, math, re, sys, unicodedata
+import collections, heapq, json, math, re, sys, unicodedata
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -33,6 +33,9 @@ HAND_LIFTS = {
     "10_717": ([48468606], "only Rifugio Cai; length agrees, stations 640 m off"),
     "10_730": ([27463455, 1549430847], "one record, Ski Express I and II"),
     "7_212525": ([776522170, 1233496282], "one record, two Stiergarten sections"),
+    "3_331": ([30074441], "the funicular to the Gran Risa, number 55"),
+    "4_358": ([30213571], "the underground Gardena Ronda Express, number 11"),
+    "4_363": ([386837388], "the Raschoetz funicular, number 4"),
 }
 # For pistes: OpenStreetMap way -> (all the official ids it has, why). Replaces whatever the rules gave it.
 HAND_PISTES = {w: (ids.split(), why) for ids, why, *ways in (
@@ -73,9 +76,46 @@ HAND_PISTES.update({w: (ids.split(), why) for ids, why, *ways in (
     ("12_6550888", "Fernazza; a second title of a Fertazza record also says Fernazza", 43117270, 923006235, 923006236),
     ("", "Skilift Armentarola's record is for the drag lift's slope, not these flats", 621259068, 771063359, 919676131),
     ("", "Gran Paradiso - Piz Seteur: two records fit, neither well", 49067235, 658691911),
+    ("", "a short two-way link beside Boé, not the run", 1110233869),
     ("", "Taiarezze 96 is official in Auronzo, 21 km from these Cortina lines", 99343073, 767865776),
     ("1_215923", "Taiarezze in Auronzo", 374172319),
     ("1_30683525 1_215848", "upper Cacciatori: one fits by place and length, the other by number", 49358896),
+) for w in ways})
+HAND_PISTES.update({w: (ids.split(), why) for ids, why, *ways in (
+    # fun slopes and parks, only where an official record fits
+    ("3_215734", "Bordercross La Para is Funcross Biok / La Para", 920996108, 920996110),
+    ("4_216209", "Speedtrap Punta d'Oro, German Goldknopf", 255023825),
+    ("8_1661503380", "Morea Snowpark", 654276634),
+    ("11_187546", "Boardercross Lusia", 904513539),
+    # official slopes no rule finds: place, length, grade and the number in the way's name
+    ("1_215836", "A. Tomba is Alberto Tomba in Auronzo", 374172311, 374172312),
+    ("1_215885", "Malon 1 and Malon 2 are the two Malon runs", 374172317, 374172318),
+    ("2_1458476", "Puregg, the blue one of two lines from one top", 982919761),
+    ("2_1458477", "Hintner Riese, the black one", 1349462067),
+    ("2_3352", "the only slope at Terenten", 101787951),
+    ("3_609794", "Bioch is Biok", 1505386326),
+    ("3_609792 3_215736", "also Pralongia - San Cassiano: same start, 2.9 km, 330 m down", 48800393),
+    ("4_1699970886", "Skiweg Costabella, the Costabella variant", 41990865),
+    ("5_182271", "number 30A is in the way's name", 329614763, 768717598),
+    ("5_182291", "number 43A is in the way's name", 211193214),
+    ("7_182959", "number 11 from Helm down to Stiergarten", 238192362, 1232000001, 1232000002, 54457362, 231615113, 231615102, 231615111),
+    ("7_84479488", "number 11 from Stiergarten down towards Sexten", 773742065, 1231999987),
+    ("7_183135", "number 10a", 699935948),
+    ("7_183145", "Rienz, the blue run east of Trenker", 245598090, 1149451802, 1149451803),
+    ("7_183143", "Trenker, the red run", 1354998822, 245598089),
+    ("7_183146", "Waldheim I, the line that starts at its point", 245610098),
+    ("7_183147", "Waldheim I/bis, the other line", 245610099, 1149456636),
+    ("7_183150 7_183151", "two Sonnleiten lines, 38 and 38a: which is which is not known", 245599360, 245599361),
+    ("7_183152", "Kameriot, number 39", 245599362, 1148056606),
+    ("7_71823328", "number 12b", 231609291, 778025195),
+    ("7_28554915", "number 41b", 776522149, 776522150, 776522151),
+    ("7_301103", "number 41a, Drei Zinnen", 1147610934, 1147610935),
+    ("7_301111", "number 6b", 776226818, 887789910, 776226817, 776226816, 776226820),
+    ("10_215945", "Filler 1 is the lower, shorter line", 249373839),
+    ("10_215946", "Filler 2 starts at the top", 245614434),
+    ("10_215971", "the slope at the Randoetsch lift", 772989524, 772989525, 772989526),
+    ("11_1798219716 11_187547", "Aquile Funslope 2e, listed twice", 654261088),
+    ("11_186578", "exact name; OpenStreetMap writes 31bsi for 31bis", 1011504751),
 ) for w in ways})
 
 def metres(a, b): return math.hypot((a[0] - b[0]) * KY, (a[1] - b[1]) * KX)
@@ -213,37 +253,150 @@ def minutes(v):
     try: return float(v)
     except ValueError: return None
 
+# Ways whose tags do not say they are slopes, though they are. Nothing about their tags says so reliably.
+EXTRA = {  # way -> (why, tags it lacks)
+    498827778: ("the lower end of Furcia 9 B, mapped without a difficulty", {"piste:difficulty": "easy"}),
+}
+# Highways a skier does not ride, however the way is tagged.
+STREET = {"steps", "corridor", "residential", "footway", "pedestrian", "cycleway", "service"}
+
+# Lifts and pistes that are gone or not there yet; many keep their ordinary tags beside one of these.
+def is_dead(t): return any(t.get(k) == "yes" for k in ("abandoned", "disused", "construction", "proposed", "demolished", "razed"))
+
+def is_slope(t, wid):
+    """Is a way of ski.json (not in the Overpass answer) something to ski down or along?"""
+    kind = t.get("piste:type")
+    if kind in ("downhill", "yes", "downhill;sled") or wid in EXTRA: return True
+    return (kind == "connection" and t.get("highway") not in STREET
+            and any(t.get(k) for k in ("piste:difficulty", "piste:name", "piste:ref")))
+
+def chain(ways):
+    """[points] of ways that meet end to end -> the shortest way between the two loose ends (a passing loop has two)."""
+    at = collections.defaultdict(list)
+    for w in ways:
+        for one in (w, w[::-1]): at[one[0]["lat"], one[0]["lon"]].append(one)
+    loose = [k for k, v in at.items() if len(v) == 1]
+    if len(loose) != 2: return None
+    queue, seen = [(0, loose[0], at[loose[0]][0][:1])], set()
+    while queue:
+        d, end, line = heapq.heappop(queue)
+        if end == loose[1]: return line
+        if end in seen: continue
+        seen.add(end)
+        for w in at[end]:
+            heapq.heappush(queue, (d + length([(p["lat"], p["lon"]) for p in w]), (w[-1]["lat"], w[-1]["lon"]), line + w[1:]))
+
+def elements(raw, box):
+    """(ways to build from, ways of them that came from ski.json, area relations)."""
+    ways = [w for w in json.loads((raw / "dolomiti.json").read_text())["elements"] if w["type"] == "way"]
+    ski = json.loads((raw / "ski.json").read_text())["elements"]
+    have = {w["id"] for w in ways}
+    def inside(w): return all(box[0] <= p["lat"] <= box[2] and box[1] <= p["lon"] <= box[3] for p in w["geometry"])
+    new, rails = [], collections.defaultdict(list)
+    for w in ski:
+        if w["type"] != "way" or w["id"] in have or not inside(w): continue
+        if w["tags"].get("railway") == "funicular": rails[w["tags"].get("name")].append(w)
+        else: new.append(w)
+    for name, parts in rails.items():  # a railway comes in many pieces; it takes the id of its longest
+        line = chain([w["geometry"] for w in parts])
+        if not line: sys.exit(f"funicular {name}: its pieces no longer join into one line")
+        main_ = max(parts, key=lambda w: length([(p["lat"], p["lon"]) for p in w["geometry"]]))
+        new.append(dict(main_, geometry=line))
+    # A relation that names one run names its unnamed pieces; tour relations (Sellaronda) carry no number.
+    runs, areas = collections.defaultdict(set), []
+    for r in ski:
+        if r["type"] != "relation": continue
+        t = r["tags"]
+        ref = t.get("piste:ref") or t.get("ref")
+        if t.get("type") == "route" and t.get("route") == "piste" and ref and t.get("piste:type") in (None, "downhill"):
+            for m in r["members"]: runs[m["ref"]].add((t.get("piste:name") or t.get("name"), ref))
+        elif t.get("type") == "multipolygon" and t.get("piste:type") == "downhill":
+            areas.append(r)
+    for w in ways + new:
+        t = w["tags"]
+        if len(runs.get(w["id"], ())) == 1 and "aerialway" not in t:
+            (name, ref), = runs[w["id"]]
+            if name and not (t.get("name") or t.get("piste:name")): t["piste:name"] = name
+            if not (t.get("ref") or t.get("piste:ref") or t.get("piste:number")): t["piste:ref"] = ref
+    return ways + new, {w["id"] for w in new}, areas
+
 def lines(raw, ele):
     lifts, pistes = [], []
-    for w in json.loads((raw / "dolomiti.json").read_text())["elements"]:
-        if w["type"] != "way": continue  # relations carry no geometry of their own
-        t = w["tags"]
-        g = [[round(p["lat"], 5), round(p["lon"], 5), round(ele(p["lat"], p["lon"]))] for p in w["geometry"]]
-        g = [p for i, p in enumerate(g) if not i or p[:2] != g[i - 1][:2]]
+    x0, x1, y0, y1 = rectangle()
+    lat = lambda y: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / 4096))))
+    ways, new, areas = elements(raw, (lat(y1 + 1), x0 / 4096 * 360 - 180, lat(y0), (x1 + 1) / 4096 * 360 - 180))
+
+    def points(geometry):
+        g = [[round(p["lat"], 5), round(p["lon"], 5), round(ele(p["lat"], p["lon"]))] for p in geometry]
+        return [p for i, p in enumerate(g) if not i or p[:2] != g[i - 1][:2]]
+
+    def piste(wid, t, g, **more):
+        L = length(g)
+        area = t.get("area") == "yes" or g[0] == g[-1]
+        way = t.get("piste:oneway") or t.get("oneway")
+        drop = g[0][2] - g[-1][2]
+        if way != "yes" and drop < -10: g.reverse(); drop = -drop
+        # OpenStreetMap draws pistes downhill; only nearly flat or explicitly two-way ones go both ways.
+        both = area or way == "no" or (way != "yes" and drop < L * .03)
+        own, street = t.get("piste:name"), t.get("name")
+        name = own or street if "highway" in t else street or own
+        names = [name, own, t.get("name:it"), t.get("name:de"), t.get("name:lld"), t.get("alt_name")]
+        pistes.append(dict(id=wid, name=name, ref=t.get("piste:ref") or t.get("ref") or t.get("piste:number"),
+                           level=t.get("piste:difficulty"), both=both, area=area, line=g, names=[n for n in names if n],
+                           other=[t.get(k) for k in ("name", "piste:name", "name:en", "official_name")], **more))
+
+    for w in ways:
+        t = {**w["tags"], **EXTRA.get(w["id"], ("", {}))[1]}
+        if is_dead(t): continue
+        park = t.get("piste:type") in ("snow_park", "playground")
+        if not (t.get("railway") == "funicular" or "aerialway" in t or (w["id"] in HAND_PISTES if park else
+                t.get("piste:difficulty") != "freeride" and (w["id"] not in new or is_slope(t, w["id"])))): continue
+        g = points(w["geometry"])
         if len(g) < 2: continue
         L = length(g)
-        if "aerialway" in t:
+        names = [t.get(k) for k in ("name", "name:it", "name:de", "name:lld", "alt_name", "official_name")]
+        other = [t.get("name:en"), t.get("piste:name")]
+        if t.get("railway") == "funicular":
+            if t.get("tunnel") == "yes":  # underground: the ground above says nothing about the track
+                for i, p in enumerate(g): p[2] = round(g[0][2] + (g[-1][2] - g[0][2]) * length(g[:i + 1]) / L)
+            if g[-1][2] < g[0][2] - 15: g.reverse()
+            m = re.fullmatch(r"(\d+):(\d\d)", t.get("duration", ""))  # here minutes and seconds
+            lifts.append(dict(id=w["id"], name=t.get("name"), ref=t.get("ref"), kind="funicular",
+                              min=round(int(m[1]) + int(m[2]) / 60 if m else L / 5 / 60, 1), two=True, line=g,
+                              names=[n for n in names if n], other=other))
+        elif "aerialway" in t:
             if t["aerialway"] not in ("cable_car", "gondola", "mixed_lift", "chair_lift", "drag_lift", "t-bar", "j-bar",
                                       "platter", "rope_tow", "magic_carpet"): continue
             if g[-1][2] < g[0][2] - 15: g.reverse()
             two = t.get("oneway") == "no" or t["aerialway"] in ("gondola", "cable_car")
             speed = 0.7 if t["aerialway"] == "magic_carpet" else 2.5
-            names = [t.get(k) for k in ("name", "name:it", "name:de", "name:lld", "alt_name", "official_name")]
             lifts.append(dict(id=w["id"], name=t.get("name"), ref=t.get("ref"), kind=t["aerialway"],
                               min=round(minutes(t.get("aerialway:duration")) or L / speed / 60, 1), two=two, line=g,
-                              names=[n for n in names if n]))
-        elif t.get("piste:difficulty") != "freeride":
-            area = t.get("area") == "yes" or g[0] == g[-1]
-            way = t.get("piste:oneway") or t.get("oneway")
-            drop = g[0][2] - g[-1][2]
-            if way != "yes" and drop < -10: g.reverse(); drop = -drop
-            # OpenStreetMap draws pistes downhill; only nearly flat or explicitly two-way ones go both ways.
-            both = area or way == "no" or (way != "yes" and drop < L * .03)
-            own, street = t.get("piste:name"), t.get("name")
-            name = own or street if "highway" in t else street or own
-            names = [name, own, t.get("name:it"), t.get("name:de"), t.get("name:lld"), t.get("alt_name")]
-            pistes.append(dict(id=w["id"], name=name, ref=t.get("piste:ref") or t.get("ref") or t.get("piste:number"),
-                               level=t.get("piste:difficulty"), both=both, area=area, line=g, names=[n for n in names if n]))
+                              names=[n for n in names if n], other=other))
+        else:
+            piste(w["id"], t, g, **({"park": True} if park else {}))  # a park only where an official record fits
+
+    # A mapped area with none of our lines inside it is a slope that would otherwise be missing.
+    taken = {l["id"] for l in pistes + lifts}
+    for r in areas:
+        rest = [(m["ref"], points(m["geometry"])) for m in r["members"] if m["role"] == "outer" and len(m["geometry"]) > 1]
+        while rest:
+            part = [rest.pop(0)]
+            ring = list(part[0][1])
+            while ring[0] != ring[-1]:
+                nxt = next((x for x in rest if ring[-1] in (x[1][0], x[1][-1])), None)
+                if not nxt: break
+                rest.remove(nxt); part.append(nxt)
+                ring += (nxt[1] if nxt[1][0] == ring[-1] else nxt[1][::-1])[1:]
+            flat = [q[:2] for q in ring]
+            if ring[0] != ring[-1] or any(sum(inside(q, flat) for q in dense(l["line"])) * 25 > 60
+                                          for l in pistes if not l["area"]): continue
+            wid = max(part, key=lambda x: length(x[1]))[0]
+            if wid in taken: continue
+            taken.add(wid)
+            piste(wid, dict(r["tags"], area="yes"), ring)
+    for wid in EXTRA:
+        if wid not in taken: sys.exit(f"EXTRA {wid} ({EXTRA[wid][0]}): no longer in the inputs; check it again")
     for l in lifts + pistes:
         cut = [unnumbered(n) for n in l["names"]]
         l["forms"], l["pts"] = variants([n for n, _ in cut]), dense(l["line"])
@@ -483,6 +636,8 @@ def main(raw):
     ele = Heights(raw / "dem")
     recs = official(raw)
     lifts, pistes = lines(raw, ele)
+    parks = [p for p in pistes if p.get("park")]  # matched by hand alone, so they take no record off a real run
+    pistes = [p for p in pistes if not p.get("park")]
     grp = groups(pistes)
     lm, sm = match_lifts(recs, lifts), match_slopes(recs, pistes, grp)
     by_id = {(r["kind"], r["id"]): r for r in recs}
@@ -502,6 +657,7 @@ def main(raw):
         for way, (ids, why) in HAND_PISTES.items():
             on[way] = [by_id["slope", i] for i in ids]
         for k in [k for k, v in on.items() if not v]: del on[k]
+    pistes += parks
     ways = {p["id"] for p in pistes}
     for way, (ids, why) in HAND_PISTES.items():
         if way not in ways or any(("slope", i) not in by_id for i in ids):
@@ -550,9 +706,24 @@ def main(raw):
     nolevel = [p["id"] for p in pistes if "v" in p and not p["level"]]
     gone = {l["id"] for l in dropped} | set(nolevel)
 
+    # other names people may type
+    def keys(n): return {"".join(words(n)), re.sub(r"[\W_]", "", n.lower())}
+    taken = collections.defaultdict(set)  # a name another line has is not a second name of this one
+    for line in lifts + pistes:
+        if "v" in line and line["name"]:
+            for k in keys(line["name"]): taken["level" in line, line["v"], k].add(line["name"])
+    for line in lifts + pistes:
+        seen, alt = keys(line["name"] or ""), []
+        for n in line["names"] + line["other"] + [t for r in on.get(line["id"], ()) for t in r["titles"]]:
+            for one in (n or "").split(";"):
+                one = re.sub(r"\s+", " ", one).strip()
+                if any(taken["level" in line, line.get("v"), k] - {line["name"]} for k in keys(one)): continue
+                if not keys(one) & seen and re.search(r"[^\W\d]{2}", one): seen |= keys(one); alt.append(one)
+        line["alt"] = " / ".join(alt)
+
     def out(line, keys): return clean({k: line.get(k) for k in keys})
-    L = [out(l, ("id", "v", "name", "ref", "kind", "min", "two", "dss", "line")) for l in lifts if l["id"] not in gone]
-    P = [out(p, ("id", "v", "name", "ref", "level", "both", "area", "dss", "line")) for p in pistes if p["id"] not in gone]
+    L = [out(l, ("id", "v", "name", "ref", "alt", "kind", "min", "two", "dss", "line")) for l in lifts if l["id"] not in gone]
+    P = [out(p, ("id", "v", "name", "ref", "alt", "level", "both", "area", "park", "dss", "line")) for p in pistes if p["id"] not in gone]
 
     # places within reach of a lift or piste
     reach = Grid(500)
