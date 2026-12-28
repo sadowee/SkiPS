@@ -175,6 +175,15 @@ function render() {
   // Start, End and Back from the preview hand over: see [data-handover] in style.css.
   if (was !== s) handOver((was === 'route' || was === 'nav') && (s === 'route' || s === 'nav' || s === 'explore'))
   for (const id of ['explore', 'valleys', 'search', 'route', 'nav', 'steps', 'group']) $(id).inert = id !== s
+  // Home and search are one sheet: it lives in #search and stays in use on the home screen.
+  const finding = s === 'explore' || s === 'search'
+  if (finding) {
+    $('search').inert = false
+    $('search').toggleAttribute('data-open', s === 'search')
+    $('where').hidden = s === 'search'
+    $('q').tabIndex = s === 'search' ? 0 : -1
+    $('q').ariaHidden = s !== 'search' // at home the button over it speaks for it
+  }
   if (s !== 'valleys') $('remove').close()
   if (s !== 'group') { $('leaveask').close(); $('group').contains(document.activeElement) && document.activeElement.blur() }
   if (s !== 'search') $('q').blur()
@@ -187,9 +196,16 @@ function render() {
     from = ME; to = route = null; waiting = false; anyway = false
     map.showRoute(null); map.showItem(null)
     if (was === 'valleys') $('valley').focus()
+    // What a pull on the sheet brings up.
+    if (ready) openSearch()
   }
   if (s === 'valleys' && was !== 'valleys') { $('fail').textContent = ''; board(); $('valleysback').focus() }
   if (s === 'search' && was !== 'search') openSearch()
+  if (finding) {
+    const want = s === 'search' ? 'full' : homeRest
+    if (was !== 'explore' && was !== 'search') finder.show(want)
+    else if (finder.stop !== want) finder.to(want)
+  } else if (was === 'explore' || was === 'search') finder.hide()
   if (s === 'group' && was !== 'group') { asking = 'new'; $('copied').textContent = $('joinfail').textContent = ''; party(); $('groupback').focus({ focusVisible: false }) }
   if (s === 'route' && was !== 'route') {
     if (from.me && !me) position.start()
@@ -219,7 +235,12 @@ const headerBottom = () => { const card = document.querySelector('.ends'); retur
 function padding(refit) {
   const wide = wideScreen(), left = wide ? 428 : 0
   $('route').style.setProperty('--sheet-top', `${headerBottom() + 12}px`)
-  if (shown === 'explore') setPadding({ top: 0, bottom: wide ? 0 : $('dock').offsetHeight, left })
+  if (shown === 'explore') {
+    // The sheet's resting height, under the tool stack and the map credit; beside the map where it is only a column.
+    const under = wide ? 0 : finder.visible(homeRest), column = !wide && $('finder').offsetWidth < innerWidth ? $('finder').offsetWidth : 0
+    document.body.style.setProperty('--dock', `${column ? 0 : under}px`)
+    setPadding({ top: wide ? 0 : $('valley').offsetTop + $('valley').offsetHeight + 16, bottom: column ? 0 : under, left: left || column })
+  }
   if (shown === 'route') {
     // Where the sheet comes to rest, not where it is while still moving. Full leaves the camera as it was.
     const under = !$('stuck').hidden ? $('stuck').offsetHeight : sheet.visible(atRest)
@@ -243,17 +264,55 @@ function openSearch() {
   $('q').placeholder = st.field === 'from' ? 'Start from' : 'Where to?'
   $('q').setAttribute('aria-label', $('q').placeholder)
   results()
-  $('q').focus()
 }
+// iPhones only open the keyboard from inside a tap, and pan the page to a field that is low down: it is elsewhere for that moment.
+function type() {
+  const q = $('q')
+  $('search').inert = false
+  q.style.transform = 'translateY(-2000px)'
+  q.focus({ preventScroll: true })
+  requestAnimationFrame(() => { q.style.transform = '' })
+}
+
+// ---------- the home and search sheet: low (the field), middle (and the three kinds), full (search) ----------
+let homeRest = 'middle', backing = false
+// One step back, once, however many ways ask for it. Cancel outlives search while the sheet slides down: a second tap would leave the app.
+const back = () => { if (shown === 'search' && !backing) { backing = true; history.back() } }
+const finder = createSheet($('finder'), {
+  heights() {
+    // Search opened from the preview has nothing to rest on: down is away.
+    if (state().under === 'route') return { low: 0, full: Infinity }
+    const pad = parseFloat(getComputedStyle($('finder')).scrollPaddingBottom) || 16, end = node => node.offsetTop + node.offsetHeight + pad
+    return { low: end($('bar')), middle: end($('slot')), full: Infinity }
+  },
+  scroller: $('hits'), fixed: wideScreen,
+  onSettle(stop) {
+    $('pull').setAttribute('aria-expanded', stop === 'full')
+    $('pull').setAttribute('aria-label', stop === 'full' ? 'Show less' : 'Show more')
+    if (shown === 'search' && stop !== 'full') {
+      if (state().under !== 'route') homeRest = stop
+      back()
+    } else if (shown === 'explore') {
+      if (stop === 'full') go('search', { field: 'to', under: 'explore' })
+      else { homeRest = stop; padding() }
+    }
+  },
+})
+$('pull').onclick = () => finder.to(finder.stop === 'low' ? 'middle' : finder.stop === 'middle' ? 'full' : homeRest)
 
 function results() {
   const words = plain($('q').value).split(/\s+/).filter(Boolean), field = state().field
   const near = me && data.valleys.some(v => metres(me.pos, v.at) < 25000), origin = near ? me.pos : valley.at
   const far = i => metres(origin, spot(i.item))
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.kind === kind)
-  const row = i => {
+  $('tabs').style.setProperty('--at', ['', 'piste', 'lift', 'hut'].indexOf(kind))
+  $('wipe').hidden = !$('q').value
+  // Under a heading that names the valley, the rows need not.
+  const here = `, ${valleyName(valley)}`
+  const row = (i, headed) => {
     const alt = i.alt, byAlt = alt && words.length && words.some(w => !i.plainName.includes(w) && plain(alt).includes(w))
-    const about = byAlt ? [`${i.about}, `, ...bold(alt, words)] : [i.about]
+    const text = headed === true && i.about.endsWith(here) ? i.about.slice(0, -here.length) : i.about
+    const about = byAlt ? [`${text}, `, ...bold(alt, words)] : [text]
     const off = allShut(i.ids), mark = badge(i.item)
     if (off) mark.classList.add('shut')
     const b = el('button', off ? 'hit shut' : 'hit', mark, el('span', 't', el('span', 'n', ...bold(i.name, words)), el('span', 'sub', ...about)))
@@ -270,18 +329,18 @@ function results() {
   const out = []
   if (field === 'from' && words.every(w => plain('my location your location').includes(w))) out.push(mine())
   if (words.length) {
-    out.push(...find(items(), $('q').value, { valley: valley.id, far, kind }).map(row))
+    out.push(...find(items(), $('q').value, { valley: valley.id, far, kind }).map(i => row(i)))
   } else {
     const recent = load('skips-recent', []).map(id => inKind.find(i => i.id === id)).filter(Boolean)
-    if (recent.length) out.push(el('h2', 'head', 'Recent'), ...recent.map(row))
-    const here = inKind.filter(i => i.item.v === valley.id)
+    if (recent.length) out.push(el('h2', 'head', 'Recent'), ...recent.map(i => row(i)))
+    const local = inKind.filter(i => i.item.v === valley.id)
     if (!kind) {
-      let villages = here.filter(i => i.item.kind === 'village')
-      if (villages.length < 3) villages = here.filter(i => i.item.kind === 'village' || i.item.kind === 'hamlet')
-      out.push(el('h2', 'head', `Villages in ${valleyName(valley)}`), ...villages.sort((a, b) => far(a) - far(b)).map(row))
+      let villages = local.filter(i => i.item.kind === 'village')
+      if (villages.length < 3) villages = local.filter(i => i.item.kind === 'village' || i.item.kind === 'hamlet')
+      out.push(el('h2', 'head', `Villages in ${valleyName(valley)}`), ...villages.sort((a, b) => far(a) - far(b)).map(i => row(i, true)))
     } else {
-      here.sort((a, b) => near ? far(a) - far(b) : a.name.localeCompare(b.name))
-      out.push(el('h2', 'head', `${{ piste: 'Pistes', lift: 'Lifts', hut: 'Huts' }[kind]} in ${valleyName(valley)}`), ...here.map(row))
+      local.sort((a, b) => near ? far(a) - far(b) : a.name.localeCompare(b.name))
+      out.push(el('h2', 'head', `${{ piste: 'Pistes', lift: 'Lifts', hut: 'Huts' }[kind]} in ${valleyName(valley)}`), ...local.map(i => row(i, true)))
     }
   }
   if (!out.length) out.push(el('p', 'empty', 'Nothing by that name.',
@@ -298,7 +357,7 @@ function choose({ item, id }) {
   if (st.under === 'route') history.back()
   else go('route', {}, true)
 }
-const search = (field, extra = {}) => go('search', { field, under: shown, ...extra })
+const search = field => { type(); go('search', { field, under: shown }) }
 
 // ---------- route ----------
 function plan() {
@@ -825,12 +884,19 @@ theme(root.dataset.theme === 'dark')
 
 // ---------- controls ----------
 $('where').onclick = () => search('to')
-for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => search('to', { kind: b.dataset.kind })
+for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => go('search', { field: 'to', under: 'explore', kind: b.dataset.kind })
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { kind = b.dataset.kind; history.replaceState({ ...state(), kind }, ''); results() }
 $('q').oninput = results
-$('q').onkeydown = e => { if (e.key === 'Enter') $('hits').querySelector('button')?.click(); if (e.key === 'Escape') history.back() }
+$('q').onkeydown = e => { if (e.key === 'Enter') $('hits').querySelector('button')?.click() }
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') back()
+  // Only a keyboard gets a ring round the field: a finger can see where it tapped.
+  if (e.key === 'Tab') document.body.dataset.keys = ''
+})
+addEventListener('pointerdown', () => { delete document.body.dataset.keys }, true)
 $('wipe').onclick = () => { $('q').value = ''; results(); $('q').focus() }
-for (const b of [$('searchback'), document.querySelector('.ends .back'), $('closesteps'), $('end')]) b.onclick = () => history.back()
+$('searchback').onclick = back
+for (const b of [document.querySelector('.ends .back'), $('closesteps'), $('end')]) b.onclick = () => history.back()
 $('from').onclick = () => search('from')
 $('to').onclick = () => search('to')
 $('pickstart').onclick = () => search('from')
@@ -856,8 +922,7 @@ $('allsteps').onclick = () => { $('navlegs').replaceChildren(...legs(nav.trip.ro
 $('done').onclick = () => history.go(-state().d)
 $('wherenext').onclick = () => {
   // Focus now: iPhones only open the keyboard from inside a tap.
-  $('search').inert = false
-  $('q').focus()
+  type()
   pending = () => { from = ME; to = route = null; map.showRoute(null); go('search', { field: 'to', under: 'explore' }) }
   history.go(-state().d)
 }
@@ -866,11 +931,14 @@ let pending = null
 addEventListener('popstate', () => {
   // A link to this same page also comes here: it is not a step back, and hashchange deals with it.
   if (location.hash.startsWith('#join=')) return
+  backing = false
   const next = pending; pending = null; (next ?? render)()
 })
-addEventListener('resize', () => { padding(); sheet.update(false); fade() })
+addEventListener('resize', () => { padding(); sheet.update(false); finder.update(false); fade() })
+// The keyboard covers the foot of the page without resizing it: the list gets that much more room to scroll.
+visualViewport?.addEventListener('resize', () => $('search').style.setProperty('--kb', `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`))
 // Buttons over the map sit above the bottom panel, whatever its height.
-for (const id of ['dock', 'dash']) new ResizeObserver(() => { if ($(id).offsetHeight) document.body.style.setProperty(`--${id}`, `${$(id).offsetHeight}px`) }).observe($(id))
+new ResizeObserver(() => { if ($('dash').offsetHeight) document.body.style.setProperty('--dash', `${$('dash').offsetHeight}px`) }).observe($('dash'))
 
 // ---------- valleys: what is open, and what is on the phone ----------
 const offline = import('./offline.js')
@@ -889,6 +957,7 @@ function setValley(v) {
   valley = v
   save('skips-valley', JSON.stringify(v.id))
   valleyButton()
+  if (shown === 'explore' && ready) openSearch()
   quietSave()
 }
 function pickValley(v) {
@@ -1235,5 +1304,5 @@ try {
 }
 
 // Everything that can wait until the screen is up.
-setTimeout(() => { items(); ready = true; quietSave() }, 300)
+setTimeout(() => { items(); ready = true; if (shown === 'explore') openSearch(); quietSave() }, 300)
 addEventListener('online', quietSave)

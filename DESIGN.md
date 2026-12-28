@@ -52,17 +52,23 @@ speed; the rest is short.
 
 | What | How |
 |---|---|
-| Sheet | follows the finger 1:1, projects the flick, springs to one of 3 stops; damping 1, 0.85 after a flick; response 0.35 s; resists past the ends |
+| Sheet | follows the finger 1:1, projects the flick, springs to one of 3 stops; damping 1, 0.85 after a flick; response 0.35 s; resists past the ends. Home and search, and the route |
 | Press | scale 0.97, 100 ms, on touch down |
 | Screen in / out | from and back to its own edge, `--ease`, 300 / 200 ms |
+| Search | Cancel slides in and the field's fill draws in (200 ms); the filter's thumb slides (200 ms); kinds and filter swap with a 150 ms fade; rows do not animate |
 | Preview | camera flies to the route (900 ms), then the route draws in (800 ms), then its signs fade in |
 | Start | the header leaves up and the sheet down (200 ms), then the navigation panels come in (300 ms); the camera tilts with you on screen all the way |
-
 | Re-centre | enters with scale and fade; tapped, it presses to 0.92, its arrow shoots up and the pill shrinks towards you (280 ms), then your arrow pulses once |
 
 Reduced motion: no movement, a 150 ms fade.
 
 ## Screens
+- **Home and search.** One sheet. *Low*: grabber and search field. *Middle* (home): plus Pistes, Lifts, Huts as three equal
+  quiet buttons with neutral icons. *Full* (search): field, Cancel, a segmented All / Pistes / Lifts / Huts, and the list,
+  up to 8px under the status bar, the map blurred behind. Pulling it up opens search without the keyboard; tapping the field
+  opens it with one. Down, Cancel, back and Escape are one step back. Rows: at least 56px, 36px sign, hairlines inset to the
+  text; under a heading that names the valley the rows don't. Opened from the route preview it is full, and down leaves it.
+  Wide screens: a column, no stops.
 - **Group.** A full-screen panel on `--surface` with `--blur`, see-through but readable, over explore or
   navigation. Others are 32px neutral grey (`--lift`)
   monogram circles with a white ring and their name; faded after 2 minutes without news. Never a piste colour or the accent.

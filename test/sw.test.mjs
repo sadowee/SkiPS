@@ -10,7 +10,7 @@ const map = {
 }
 const caches = {
   open: async name => name === 'skips-map-1' ? map : { addAll: async requests => { files = requests.map(r => r.url) }, match: async () => undefined },
-  keys: async () => ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-6', 'skips-7', 'skips-map-1', 'someone-else'],
+  keys: async () => ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-6', 'skips-7', 'skips-8', 'skips-map-1', 'someone-else'],
   delete: async k => deleted.push(k),
 }
 new Function('self', 'caches', 'Request', 'location', 'fetch', readFileSync(new URL('sw.js', app), 'utf8'))(
@@ -34,7 +34,7 @@ test('offline cache lists everything the app loads, and only files that exist', 
 
 test('activating removes only our older caches, never the saved map', async () => {
   await run('activate')
-  assert.deepEqual(deleted, ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-6'])
+  assert.deepEqual(deleted, ['alta-badia', 'skips-1', 'skips-3', 'skips-4', 'skips-5', 'skips-6', 'skips-7'])
 })
 
 test('map cells are kept when fetched and then answered from the cache', async () => {

@@ -57,30 +57,14 @@ b,.n,.big,h1{font-weight:700}
 .easy{--c:var(--blue)}.intermediate{--c:var(--red)}.advanced{--c:var(--black)}.lift{--c:var(--lift)}.hut{--c:var(--timber)}
 .tile.quiet{background:var(--fill);color:var(--ink)}
 
-.stack{position:absolute;right:12px;width:52px;border-radius:var(--r);overflow:hidden}
+.stack{position:absolute;right:16px;width:52px;border-radius:var(--r);overflow:hidden}
 .stack button{width:52px;height:52px;display:grid;place-items:center;font-weight:700;border-radius:0}
 .stack button+button{box-shadow:inset 0 1px var(--line)}
 .stack .on{color:var(--go)}[data-theme=dark] .stack .on{color:#8FA3FF}
 .credit{position:absolute;left:12px;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--snow) 75%,transparent);padding:1px 5px}
 
-/* explore: one obvious thing to press, where the thumb is */
 .dock{position:absolute;left:0;right:0;bottom:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:16px 16px var(--pad)}
 .go{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;flex:none;background:var(--go);color:var(--on-go);font:700 24px/1 var(--neg)}
-.where{justify-content:flex-start;padding:0 20px}
-.kinds{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
-.kinds button{height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700}
-.kinds .sign,.kinds .tile{--s:32px}
-
-.search{position:absolute;inset:0;background:var(--snow);padding:48px 0 0;display:flex;flex-direction:column}
-.field{display:flex;align-items:center;height:60px;flex:none;margin:0 16px;border-radius:var(--r);background:var(--fill);box-shadow:inset 0 0 0 2px var(--go)}
-.field button{width:52px;height:60px;display:grid;place-items:center}
-.field input{flex:1;min-width:0;height:100%;outline:0;font-size:24px;font-weight:700;caret-color:var(--go)}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 16px 4px;flex:none}
-.tabs button{height:44px;font-weight:700;color:var(--slate)}
-.tabs [aria-pressed=true]{background:var(--ink);color:var(--snow)}
-.hits{overflow:hidden}
-.hit{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 16px;text-align:left}
-.hit .t{flex:1;min-width:0}.hit .n{font-weight:400}
 
 /* the list of all steps, during navigation */
 .sheet{position:absolute;left:0;right:0;bottom:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:0 16px;display:flex;flex-direction:column}
@@ -139,9 +123,8 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 
 /* real phones: a control at the top edge adds the status bar once */
 :root{--dock:174px;--dash:134px}
-.search{padding-top:calc(var(--safe-top) + 8px)}
 /* 22px above every bottom panel belongs to the map credit */
-.stack.tools{bottom:calc(var(--dock) + 22px)}
+.stack.tools{bottom:0;translate:0 calc(-1 * max(var(--dock),var(--safe-bottom)) - 22px);transition:translate .3s var(--ease),transform .3s var(--ease)}
 .speed,.stack.follow,.recentre{bottom:calc(var(--dash) + 24px)}
 
 /* one screen at a time: panels slide in from the edge they belong to */
@@ -151,7 +134,7 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .screen[inert]>*{pointer-events:none;transition-duration:.2s}
 .screen[inert] :is(.ends,.next,.note,.valley){transform:translateY(-24px)}
 .screen[inert] :is(.sheet.all,.dock){transform:translateY(60%)}
-.screen[inert] :is(.search,.board){transform:translateY(32px)}
+.screen[inert] .board{transform:translateY(32px)}
 .screen[inert] :is(.stack,.speed,.run,.recentre){transform:scale(.92)}
 
 /* press and focus */
@@ -164,11 +147,6 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .note{position:absolute;left:12px;right:12px;top:calc(var(--safe-top) + 84px);border-radius:var(--r);padding:14px 16px;font-weight:700}
 .note:empty{display:none}
 
-.hits{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:var(--pad)}
-.head{font-size:15px;font-weight:700;color:var(--slate);padding:14px 16px 4px}
-.empty{padding:28px 16px;font-weight:700}
-.empty span{display:block;font-weight:400}
-.field input::placeholder{color:var(--slate);opacity:1}
 
 .sheet.all{height:calc(100% - var(--safe-top) - 8px)}
 .sheet.all header{display:flex;align-items:center;justify-content:space-between;min-height:60px}
@@ -204,12 +182,14 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 /* closed: the sign loses its colour and is struck through, so it never reads as a piste colour */
 .shut.sign,.shut.tile{background:var(--snow);color:var(--slate);box-shadow:inset 0 0 0 2px var(--slate);position:relative}
 .shut.sign::after,.shut.tile::after{content:"";position:absolute;left:12%;right:12%;top:calc(50% - 1px);height:2px;background:var(--slate);transform:rotate(-45deg)}
-.hit.shut .n,.hit.shut .n b{color:var(--slate)}.hit.shut .d{color:var(--ink)}
+.app .hit.shut .n,.app .hit.shut .n b{color:var(--slate)}.hit.shut .d{color:var(--ink)}
 
 /* where you are, and how much of it is running */
-.valley{position:absolute;left:12px;top:calc(var(--safe-top) + 8px);max-width:calc(100% - 24px);min-height:64px;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;text-align:left}
-.valley>span:first-child{min-width:0}.valley .sub{display:block}
-.valley .i{width:20px;height:20px;color:var(--slate)}
+.valley{position:absolute;left:16px;top:calc(var(--safe-top) + 8px);max-width:calc(100% - 32px);min-height:56px;display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s3) var(--s2) var(--s4);border-radius:var(--r);text-align:left}
+.valley>span:first-child{min-width:0}
+.valley .n{font:600 var(--t-body) var(--font)}
+.valley .sub{display:block;font:400 var(--t-sub) var(--font);color:var(--label-2)}
+.valley .i{width:20px;height:20px;color:var(--label-2)}
 
 /* the board at the valley station */
 .board{position:absolute;inset:0;background:var(--snow);display:flex;flex-direction:column;padding-top:calc(var(--safe-top) + 8px)}
@@ -247,7 +227,7 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 /* leaves by its own edges, the sheet on its spring, and stays under whatever comes next */
 #route[inert]{opacity:1;z-index:0;transition:visibility 0s .2s}
 #route[inert] .ends{transform:translateY(calc(-100% - var(--safe-top) - 32px))}
-.ends,#sheet,#stuck,.next,.speed,.recentre,.dock,.sheet.all,.valley,.stack,.run,.note{background:var(--surface);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
+.ends,#sheet,#stuck,.next,.speed,.recentre,.dock,.sheet.all,.valley,.stack,.run,.note,.finder{background:var(--surface);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
 .recentre{box-shadow:var(--shadow-soft)} /* no hairline ring */
 .ends{position:absolute;left:16px;right:16px;top:calc(var(--safe-top) + 8px);border-radius:var(--r);display:grid;grid-template-columns:var(--touch) var(--s5) minmax(0,1fr);overflow:hidden}
 .ends .back{grid-row:1/3;display:grid;place-items:center;border-radius:0}
@@ -337,7 +317,7 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 @media (display-mode:standalone){
   [data-theme=light] .scrim{display:block;position:absolute;z-index:2;left:0;right:0;top:0;height:calc(var(--safe-top) + 12px);background:linear-gradient(rgba(0,0,0,.28),transparent);pointer-events:none}
   /* over a white full screen it takes more */
-  [data-theme=light] body:has(#search:not([inert]),#valleys:not([inert])) .scrim{background:linear-gradient(rgba(0,0,0,.5) 60%,transparent)}
+  [data-theme=light] body:has(#valleys:not([inert])) .scrim{background:linear-gradient(rgba(0,0,0,.5) 60%,transparent)}
 }
 
 /* Start, End and Back from the preview: the old panels are gone before the new ones arrive, so no two texts ever cross */
@@ -347,25 +327,88 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 [data-handover] #route[inert]>#sheet{translate:0 40%;transition:translate .2s var(--ease),opacity .18s linear}
 [data-handover] .screen:not([inert])>*{animation:appear .3s var(--ease) .18s backwards}
 [data-handover] .screen:not([inert])>:is(.ends,.next,.valley){animation-name:from-top}
-[data-handover] .screen:not([inert])>:is(.sheet,.dock){animation-name:from-bottom}
+[data-handover] .screen:not([inert])>:is(.sheet,.dock,.finder){animation-name:from-bottom}
 @keyframes appear{from{opacity:0}}
 @keyframes from-top{from{opacity:0;translate:0 -100%}}
 @keyframes from-bottom{from{opacity:0;translate:0 100%}}
 
+/* ---- home and search: one sheet, a field and what it finds ---- */
+/* 120px of it hang below the screen, as the route sheet's do */
+#finder{position:absolute;left:0;right:0;top:calc(var(--safe-top) + var(--s2));bottom:-120px;display:flex;flex-direction:column;padding:0 var(--s4) 120px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;overflow:clip;transition:none;touch-action:none;scroll-padding-bottom:var(--pad);-webkit-user-select:none;user-select:none;font:400 var(--t-body) var(--font);color:var(--label)}
+#search{transition:visibility 0s}
+#search[inert]{opacity:1;transition:visibility 0s .2s}
+.finder :focus-visible{outline-color:var(--label-2);outline-offset:-3px}
+.finder .grab{margin-bottom:-32px}
+.bar{position:relative;z-index:2;flex:none;height:var(--touch)}
+.field{position:absolute;inset:0;display:flex;align-items:center;gap:var(--s2);padding-left:var(--s3)}
+/* the fill is its own layer: it draws in to make room for Cancel without anything being laid out again */
+.field::before{content:"";position:absolute;inset:0;background:var(--fill);border-radius:var(--r);clip-path:inset(0 round var(--r))}
+[data-keys] .field:focus-within::before{box-shadow:inset 0 0 0 2px var(--label-2)}
+.field>.i{position:relative;width:20px;height:20px;color:var(--label-2)}
+.field input{position:relative;flex:1;min-width:0;height:100%;padding:0;outline:0;font:400 var(--t-body) var(--font);caret-color:var(--label);-webkit-user-select:text;user-select:text}
+.field input::placeholder{color:var(--label-2);opacity:1}
+#wipe{position:relative;width:var(--touch);height:var(--touch);display:grid;place-items:center;color:var(--label-2)}
+#wipe .i{width:20px;height:20px}
+#where{position:absolute;inset:0;width:100%;border-radius:var(--r)}
+#searchback{position:absolute;right:0;top:0;height:var(--touch);width:64px;text-align:right;opacity:0;visibility:hidden;translate:var(--s4) 0;transition:opacity .2s,translate .2s var(--ease),transform .1s ease-out,visibility 0s .2s}
+#search[data-open] #searchback{opacity:1;visibility:visible;translate:none;transition:opacity .2s,translate .2s var(--ease),transform .1s ease-out}
+#search[data-open] .field{right:72px}
+#search[data-open] .field::before{animation:draw-in .2s var(--ease)}
+@keyframes draw-in{from{clip-path:inset(0 -72px 0 0 round var(--r))}}
+.slot{display:grid;flex:none;margin-top:var(--s2)}
+.slot>*{grid-area:1/1;transition:opacity .15s,visibility 0s}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
+.kinds button{height:var(--touch);display:flex;align-items:center;justify-content:center;gap:var(--s2);background:var(--fill);border-radius:var(--r);font:600 var(--t-sub) var(--font)}
+.kinds .i{width:20px;height:20px}
+/* 48px to hit, 36 to see */
+.tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:var(--touch);visibility:hidden;opacity:0}
+.tabs::before,.tabs::after{content:"";position:absolute;top:6px;bottom:6px;left:0;right:0;background:var(--fill);border-radius:var(--r-nav)}
+.tabs::after{top:8px;bottom:8px;left:2px;right:auto;width:calc(25% - 1px);background:var(--solid);border-radius:var(--r-icon);box-shadow:0 0 0 .5px var(--separator);translate:calc(var(--at,0) * 100%) 0;transition:translate .2s var(--ease)}
+[data-theme=dark] .tabs::after{background:var(--lift)}
+.tabs button{position:relative;z-index:1;font:600 var(--t-sub) var(--font)}
+#search[data-open] .tabs{visibility:visible;opacity:1}
+#search[data-open] .kinds{visibility:hidden;opacity:0}
+#finder[data-stop=low]:not(.moving) .kinds,#search:not([data-open]) #finder:not(.moving) .hits,#search:not([data-open]) .finder h1{visibility:hidden}
+.hits{flex:1;min-height:0;margin:var(--s2) calc(-1 * var(--s4)) 0;overflow:hidden;overscroll-behavior:contain;touch-action:none;padding-bottom:calc(var(--pad) + var(--kb,0px));-webkit-mask-image:linear-gradient(transparent,#000 var(--s2));mask-image:linear-gradient(transparent,#000 var(--s2))}
+#search[data-open] .hits{overflow-y:auto;touch-action:pan-y}
+.hit{position:relative;display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--touch-nav);padding:6px var(--s4);text-align:left}
+.hit+.hit::before{content:"";position:absolute;left:64px;right:var(--s4);top:0;height:1px;background:var(--separator)}
+.hit .sign,.hit .tile{--s:36px}
+.hit .tile{border-radius:var(--r-icon)}
+.app .hit .sign{font-weight:600}
+.finder .shut:is(.sign,.tile){background:none}
+.hit .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.app .hit .n{font:400 var(--t-body) var(--font)}
+.app .hit .n b{font-weight:600}
+.hit .sub{display:block;font:400 var(--t-sub) var(--font);color:var(--label-2)}
+.app .hit .d{font:400 var(--t-sub) var(--font);color:var(--label-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.app .head{color:var(--label-2);padding:var(--s3) var(--s4) var(--s1);font:600 var(--t-note) var(--font)}
+.app .empty{padding:var(--s5) var(--s4);text-align:center;font-weight:600}
+.empty span{display:block;font:400 var(--t-sub) var(--font);color:var(--label-2)}
+@media (prefers-reduced-motion:reduce){.app #search[inert]{opacity:0;transition:opacity .15s linear,visibility 0s .15s!important}.app .field::before{animation:none!important}}
+
 /* wide screens: the panels are a column on the left */
 @media (min-width:760px){
-  .ends,.next,.dock,.sheet,.search,.board,.note{right:auto;width:400px}
-  .valley{left:412px;max-width:calc(100% - 424px)}
+  .ends,.next,.dock,.sheet,.board,.note,#finder{right:auto;width:400px}
+  .valley{left:416px;max-width:calc(100% - 432px)}
   .board{box-shadow:var(--cast)}
   .note{width:376px}
-  .search{box-shadow:var(--cast)}
+  /* no stops: at home a panel at the foot of the column, searching the whole of it */
+  #finder{top:auto;bottom:0;padding-bottom:var(--pad)}
+  #search[data-open] #finder{top:0;padding:var(--safe-top) var(--s4) 0;border-radius:0}
+  #search:not([data-open]) #hits{display:none}
+  .finder .grab{margin-bottom:-32px}
   .speed,.run{left:412px}
   .run{top:12px}
   .ends,.next{width:368px}
   #sheet{height:calc(100% - var(--sheet-top,128px));bottom:0;padding-bottom:0}
   .grab{visibility:hidden}
   .sheet.all{height:100%;border-radius:0}
-  .screen[inert] :is(.search,.board){transform:translateX(-40px)}
+  .screen[inert] .board{transform:translateX(-40px)}
+}
+/* a small phone on its side: the sheet is a column, so the buttons beside it keep their height */
+@media (orientation:landscape) and (max-width:759px){
+  #finder{right:auto;width:360px}
 }
 /* short phones: give the map and the steps a little more room */
 @media (max-height:700px) and (max-width:759px){
