@@ -36,6 +36,7 @@ test('no official record is attached far from where it is', () => {
   for (const [kind, list] of [['lift', data.lifts], ['slope', data.pistes]]) for (const x of list) for (const id of x.dss ?? []) {
     const key = `${kind}:${id}`, c = official[key]
     assert.ok(c, `${key} is not in official.json`)
+    if (!c.length) continue // matched by hand or by exact name: tools/build.py says which
     let d = Infinity
     for (let i = 0; i < c.length; i += 2) d = Math.min(d, off([c[i], c[i + 1]], x.line))
     nearest.set(key, Math.min(d, nearest.get(key) ?? Infinity))
@@ -45,8 +46,8 @@ test('no official record is attached far from where it is', () => {
 
 // Official records that found their line, per valley 1 to 12, when this was written.
 const FLOOR = {
-  lifts: [30, 33, 46, 73, 48, 19, 27, 31, 18, 15, 21, 21],
-  pistes: [71, 42, 93, 162, 65, 38, 46, 74, 31, 42, 41, 46],
+  lifts: [34, 32, 46, 74, 50, 22, 28, 34, 20, 25, 21, 23],
+  pistes: [75, 47, 87, 163, 69, 38, 52, 73, 33, 42, 50, 46],
 }
 
 test('matching does not get worse', () => {
@@ -57,6 +58,49 @@ test('matching does not get worse', () => {
       assert.ok(have >= n, `valley ${i + 1} ${kind}: ${have} < ${n}`)
     })
   }
+})
+
+test('matches that were wrong or missed once stay right', () => {
+  const dss = id => [...data.lifts, ...data.pistes].find(x => x.id === id).dss
+  assert.deepEqual(dss(143758047), ['2_292'])   // Ried gondola, not the valley train
+  assert.deepEqual(dss(25999818), ['7_551'])    // Rotwand, not Rotwandwiesen
+  assert.deepEqual(dss(54237694), ['7_552'])
+  assert.deepEqual(dss(20922149), ['3_351'])    // Sponata chair, not the ski bus
+  assert.deepEqual(dss(32151007), ['3_215728']) // La Baita - Pralongià, found by its whole name
+})
+
+// Each line was once attached to records of other runs, or to the wrong one of two.
+const ONCE_WRONG = {
+  32150681: '3_805336213', 30074448: '6_215784', 444527348: '3_215667', 474419905: '3_215667',
+  837250287: '4_2670567 5_216033', 1337140560: '4_2670567 5_216033', 30075928: '3_215709', 58230678: '9_216263',
+  32196965: '4_216112', 32558799: '4_216114', 32200060: '3_215720', 1107322387: '3_215722',
+  32123154: '6_612505', 1122492145: '6_65186381', 51997472: '6_65186381',
+  58178098: '9_216282', 58178116: '9_216283', 202673289: '9_216266', 1024634309: '9_216267',
+  1580241665: '2_3279', 106092217: '2_1778593535', 746140005: '8_184922', 904548210: '8_40572335',
+  678450750: '4_216140', 48800393: '3_609792', 32150679: '3_215733', 144922214: '1_215898', 1131551147: '',
+  49358896: '1_215848 1_30683525', 99343073: '', 767865776: '', 374172319: '1_215923', 329615097: '5_182269', 30075934: '3_215752', 30075938: '3_215731', 913615878: '',
+}
+
+test('pistes carry only their own records', () => {
+  for (const [id, want] of Object.entries(ONCE_WRONG)) {
+    const p = data.pistes.find(p => p.id === Number(id))
+    assert.equal((p.dss ?? []).join(' '), want, `${id} ${p.name}`)
+  }
+})
+
+// A rough copy of exact() in tools/build.py: whole names, "Verbindung" and its likes as one word.
+const whole = s => s.replace(/\(.*?\)/g, '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+  .replace(/ß/g, 'ss').normalize('NFKD').replace(/\p{M}/gu, '')
+  .replace(/\b(verbindungspiste|verbindung|collegamento|raccordo)\b/g, 'link').replace(/[^a-z0-9]/g, '')
+
+test('a piece named like one of its records carries none named otherwise', () => {
+  const names = JSON.parse(readFileSync(at('names.json'))) // the official titles, written by tools/build.py
+  const bad = data.pistes.filter(p => {
+    if (!p.name || !p.dss) return false
+    const same = p.dss.filter(i => names[i].some(n => whole(n) === whole(p.name)))
+    return same.length > 0 && same.length < p.dss.length
+  })
+  assert.deepEqual(bad.map(p => `${p.id} ${p.name}: ${p.dss}`), [])
 })
 
 test('the data stays small', () => assert.ok(statSync(at('../app/data.json')).size < 3e6))

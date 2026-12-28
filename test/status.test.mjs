@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStatus, outdated, readStatus } from '../app/status.js'
+import { buildGraph, findRoute, isUnknown } from '../app/route.js'
+import { createStatus, outdated, readStatus, unknownNote } from '../app/status.js'
 
 const data = {
   lifts: [{ id: 1, dss: ['3_1'] }, { id: 2, dss: ['3_2', '3_3'] }, { id: 3, dss: ['3_4', '3_5'] }, { id: 4 }, { id: 5, dss: ['3_99'] }],
@@ -20,10 +21,11 @@ const reply = body => async () => new Response(typeof body === 'string' ? body :
 const store = new Map()
 const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
 
-test('closed only when every matched record is closed; totals count official records', () => {
+test('closed when every matched record is closed; totals count official records', () => {
   const open = new Map([['lift:3_1', false], ['lift:3_2', false], ['lift:3_3', true], ['lift:3_4', false], ['lift:3_5', false], ['slope:3_1', true], ['lift:0_1', true]])
   const now = Date.now(), s = readStatus(data, open, now)
   assert.deepEqual([...s.closed], [1, 3])
+  assert.equal(s.unknown.has(2), true)
   assert.deepEqual([...s.valleys], [['3', { lifts: [1, 5], pistes: [1, 1] }]])
   assert.equal(s.checked, now)
 })
@@ -35,6 +37,65 @@ test('yesterday still closes, anything older closes nothing', () => {
   const open = new Map([['lift:3_1', false]]), old = readStatus(data, open, Date.now() - 3 * 864e5)
   assert.deepEqual([old.closed.size, old.old, old.valleys.get('3').lifts], [0, true, [0, 1]])
   assert.deepEqual([...readStatus(data, open, Date.now()).closed], [1])
+})
+
+test('a way without a usable record is unknown, until the status is too old to say anything', () => {
+  const open = new Map([['lift:3_1', false], ['lift:3_3', true], ['slope:3_1', true]])
+  // 2 has one of its two records, which is open; 3 has none, 4 no dss, 5 and 7 point at records the answer lacks.
+  assert.deepEqual([...readStatus(data, open, Date.now()).unknown], [3, 4, 5, 7])
+  assert.equal(readStatus(data, open, Date.now() - 3 * 864e5).unknown.size, 0)
+})
+
+const on = (...pairs) => new Map(pairs)
+const piste = (...pairs) => ({ type: 'piste', on: on(...pairs) })
+
+test('records that disagree never read as open: a line or lift is unknown, an outline closed', () => {
+  const dss = ['3_1', '3_2']
+  const both = { lifts: [{ id: 1, dss }], pistes: [{ id: 2, dss }, { id: 3, dss, area: true }, { id: 4, dss: ['3_2'], area: true }, { id: 5, dss: ['3_1', '3_9'], area: true }] }
+  const s = readStatus(both, new Map([['lift:3_1', true], ['lift:3_2', false], ['slope:3_1', true], ['slope:3_2', false]]), Date.now())
+  assert.deepEqual([[...s.closed], [...s.unknown]], [[3, 4], [1, 2]])
+})
+
+test('a lift step counts by its own lift, a piste step from 200 m skied on unknown ways', () => {
+  const lift = { type: 'lift', id: 8, on: on([2, 60], [8, 900]) }
+  assert.equal(isUnknown(lift, new Set([2])), false)
+  assert.equal(isUnknown(lift, new Set([8])), true)
+  assert.equal(isUnknown(piste([1, 150], [2, 900]), new Set([1])), false)
+  assert.equal(isUnknown(piste([1, 150], [2, 60]), new Set([1, 2])), true)
+  assert.equal(isUnknown({ type: 'walk', on: on() }, new Set([1])), false)
+})
+
+test('a route records the metres skied on each way, not the length of the way', () => {
+  const at = m => [46.5 + m / 111320, 11.8, 2000 - m / 10]
+  const way = (id, from, to) => ({ id, name: 'Long', level: 'easy', line: [at(from), at(to)] })
+  const g = buildGraph({ lifts: [], pistes: [way(1, 0, 400), way(2, 400, 1400)] })
+  const r = findRoute(g, [{ node: g.ways[0].nodes[0], sec: 0 }], [{ node: g.ways[1].nodes[5], sec: 0 }])
+  const [[, first], [, second]] = r.steps[0].on
+  assert.ok(Math.abs(first - 400) < 25 && second < 150, `${first} ${second}`)
+  assert.equal(isUnknown(r.steps[0], new Set([2])), false)
+  assert.equal(isUnknown(r.steps[0], new Set([1])), true)
+})
+
+const pieces = { 1: { name: 'Sponata', ref: '27' }, 2: { name: 'Sponata', ref: '24' }, 3: {}, 4: { ref: '5' }, 5: { name: 'Gran Risa' }, 6: { name: 'Furcia 12 A', ref: '12A' } }
+const note = (steps, unknown, dest) => unknownNote(steps, new Set(unknown), { piece: id => pieces[id], liftLabel: s => `${s.name} chairlift`, dest })
+
+test('the bold line names only lifts and signposted pistes; an unnamed destination is "this piste"', () => {
+  assert.equal(note([piste([3, 500])], [3]), '')
+  assert.equal(note([piste([3, 500]), { type: 'lift', id: 9, name: 'Bamby', on: on() }], [3, 9]), 'Status unknown: Bamby chairlift')
+  assert.equal(note([piste([4, 300]), piste([5, 300])], [4, 5]), 'Status unknown: piste 5, Gran Risa')
+  assert.equal(note([], [3], piste([3, 500])), 'Status unknown: this piste')
+  assert.equal(note([piste([3, 500])], [3], piste([3, 500])), 'Status unknown: this piste')
+  assert.equal(note([], [3], piste([3, 100])), '')
+})
+
+test('the bold line names the unknown piece by its own name and number', () => {
+  assert.equal(note([piste([1, 900], [2, 300])], [2]), 'Status unknown: Sponata 24')
+  assert.equal(note([piste([6, 300])], [6]), 'Status unknown: Furcia 12 A')
+  assert.equal(note([piste([1, 300], [2, 300])], [1, 2]), 'Status unknown: Sponata 27, Sponata 24')
+  assert.equal(note([piste([1, 300]), piste([2, 300]), piste([4, 300])], [1, 2, 4]), 'Status unknown: 3 pistes')
+  // A short touch of a signposted piece is not worth naming.
+  assert.equal(note([piste([3, 500], [2, 40])], [2, 3]), '')
+  assert.equal(note([piste([2, 260], [1, 20])], [1, 2]), 'Status unknown: Sponata 24')
 })
 
 test('loading reads the answer, keeps it, and tells the listener', async () => {

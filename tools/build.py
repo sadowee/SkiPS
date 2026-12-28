@@ -17,6 +17,66 @@ KY, KX = 111320, 111320 * math.cos(math.radians(46.56))
 REACH = 1000  # as in app/route.js: the furthest a place may be from a piste or lift
 GRADE = {"novice": "2", "easy": "2", "intermediate": "4", "advanced": "6", "expert": "6"}
 LEVEL = {"2": "easy", "4": "intermediate", "6": "advanced"}
+# Lifts checked by hand that no rule can safely find: official id -> (OpenStreetMap ways, why).
+HAND_LIFTS = {
+    "1_218": ([850621640], "Averau: number 5 and 946 m both agree"),
+    "1_228": ([26780550, 1547744398], "one record, two sections via Colfiere"),
+    "1_230": ([33208987], "title says Bus Tofana, number 28; record's stations are poor"),
+    "1_793997110": ([1004286463, 1004286464], "one record, two sections"),
+    "5_491": ([776227464], "name, number and length; record's station is the neighbouring gondola's"),
+    "6_530": ([28461156, 32548266], "Malga Ciapela to Serauta is two sections"),
+    "7_552": ([54237694], "number 4; its stations are swapped with 7_551"),
+    "9_639": ([58178097], "only Colbricon Express; record's stations and length are poor"),
+    "9_651": ([325845143], "the second of two parallel platters, 9_650 has the first"),
+    "10_715": ([1082102040], "Plose 1 is Plosebahn I; record spans both sections"),
+    "10_7110": ([1082102039], "Plose 2 is Plosebahn II; record spans both sections"),
+    "10_717": ([48468606], "only Rifugio Cai; length agrees, stations 640 m off"),
+    "10_730": ([27463455, 1549430847], "one record, Ski Express I and II"),
+    "7_212525": ([776522170, 1233496282], "one record, two Stiergarten sections"),
+}
+# For pistes: OpenStreetMap way -> (all the official ids it has, why). Replaces whatever the rules gave it.
+HAND_PISTES = {w: (ids.split(), why) for ids, why, *ways in (
+    ("3_215699", "'Col Alta' is a slip for 'Col Alt', same Braia Fraida link", 923054911),
+    # swaps and copies the rules cannot tell apart
+    ("9_216282", "Tognola 1, the black 1 km, not the red 1.7 km", 58178098),
+    ("9_216283", "Tognola 1, the red 1.7 km", 58178116),
+    ("9_216266", "Ferrari, easy 880 m, is Ferrari I", 202673289),
+    ("9_216267", "Ferrari II only", 1024634309),
+    ("2_3279", "Trasse 2A is the way numbered 2a", 1580241665),
+    ("2_1778593535", "Trasse 2B only", 106092217),
+    ("4_216112", "the long Dantercepies, 3000 m", 32196965),
+    ("4_216114", "the short Dantercepies, 700 m", 32558799),
+    ("3_215752", "not the 100 m link to Baby La Crusc", 30075934),
+    ("1_215892", "the Schuss itself; 1_215895 is the whole 2.4 km run", 99343082),
+    ("", "an outline around Fermeda, no record of its own", 1131551147),
+    ("6_215784", "Incisa number 33 is Forcella Incisia", 30074448),
+    ("3_215722", "Frara - Sodlisia is number 40A", 1107322387),
+    ("6_65186381", "number 38 is Due Baite, not Rientro 26", 1122492145, 476057387, 51997472),
+    # runs no rule finds
+    ("8_184921", "number 20A, Variante Muro Pala Santa", 203462716),
+    ("1_215884", "only Loita; its official point is 2 km off", 374174787),
+    ("1_215856", "Caprioli 1, number 86", 374180250),
+    ("7_183130", "Moos, number 6; the way is named just '6'", 245610104),
+    ("7_64736672", "number 41c is at the end of the name", 773742066),
+    ("7_1764755370", "Skiweg III to Kreuzbergpass and Signaue", 639915753),
+    ("1_1681714202", "Skiweg Rumerlo, number 45", 927077209, 1476589952, 1476589953),
+    ("5_216019", "Gherdecia is Gardeccia, number 4", 52085632),
+    ("5_30122635", "Canazei 6bis", 98477486),
+    ("11_86606", "Direttissima number 7 at Le Cune", 145007902),
+    ("5_215995", "Aloch Checene, number 8", 839380272),
+    ("7_301115", "Pra' di guardiani is Pra dei Guardiani", 308126719),
+    ("1_215925", "Tambres 2 is the short branch", 374180256),
+) for w in ways}
+HAND_PISTES.update({w: (ids.split(), why) for ids, why, *ways in (
+    ("2_3297", "outlines of Ried; 16a is a 300 m variant", 1357780018, 1358627289, 1358627290),
+    ("6_215798", "Bellunese 60, lower pieces", 1495928351, 1597387742),
+    ("12_6550888", "Fernazza; a second title of a Fertazza record also says Fernazza", 43117270, 923006235, 923006236),
+    ("", "Skilift Armentarola's record is for the drag lift's slope, not these flats", 621259068, 771063359, 919676131),
+    ("", "Gran Paradiso - Piz Seteur: two records fit, neither well", 49067235, 658691911),
+    ("", "Taiarezze 96 is official in Auronzo, 21 km from these Cortina lines", 99343073, 767865776),
+    ("1_215923", "Taiarezze in Auronzo", 374172319),
+    ("1_30683525 1_215848", "upper Cacciatori: one fits by place and length, the other by number", 49358896),
+) for w in ways})
 
 def metres(a, b): return math.hypot((a[0] - b[0]) * KY, (a[1] - b[1]) * KX)
 def length(line): return sum(map(metres, line, line[1:]))
@@ -75,6 +135,20 @@ def name_score(a, b):
     return int(any(len(s) >= 5 and len(l) >= 5 and s.rstrip("0123456789") == s and (l.startswith(s) or l.endswith(s))
                    for p in x for q in y for s, l in [sorted((p, q), key=len)]))
 
+# "Verbindung", "collegamento" and "raccordo" are one word; "Plan da Tieja" is "Plan de Tieja".
+LINKS = {"verbindung", "verbindungspiste", "collegamento", "raccordo"}
+
+def exact(names):
+    """Whole names only, for the second look for pistes: no parts, no beginnings."""
+    def one(s): return "".join("link" if w in LINKS else w for w in words(s) if w not in ("da", "de"))
+    out = set()
+    for n in filter(None, names):
+        for s in n.split(";"):
+            s = re.sub(r"\(.*?\)", "", s)  # "Seggiovia Pralongiá (Punta Trieste - La Marmotta)"
+            parts = re.split(r"\s+[-–]\s*|\s*[-–]\s+", s)
+            out |= {one(s), "~" + "+".join(sorted(map(one, parts)))}  # "~": the same ends either way round
+    return out - {"", "link", "~", "~link"}
+
 def numbers(ref):
     """"16 A" and "16a" are one number, "5;6" two."""
     return {re.sub(r"[\s.]", "", r).upper().lstrip("0") for r in re.split(r"[;,/]", ref or "")} - {""}
@@ -107,6 +181,7 @@ def official(raw):
             names = [i["Shortname"], *((v or {}).get("Title") for v in (i["Detail"] or {}).values())]
             name = re.sub(r"\s+", " ", i["Shortname"] or "").strip()
             recs.append(dict(id=head[4], kind=head[3], v=vid, name=name, forms=variants(names), digits=digits(filter(None, names)),
+                             exact=exact(names), titles=sorted(set(filter(None, names))),
                              num=numbers(i["Number"]), ref=(i["Number"] or "").strip(), grade=i["Difficulty"], len=i["DistanceLength"] or 0,
                              ends=[pos[k] for k in ("valleystationpoint", "mountainstationpoint") if k in pos],
                              at=pos.get("position") or pos.get("valleystationpoint") or pos.get("mountainstationpoint"), link=name.lower().startswith("verbindung")))
@@ -174,6 +249,7 @@ def lines(raw, ele):
         l["forms"], l["pts"] = variants([n for n, _ in cut]), dense(l["line"])
         l["num"] = numbers(l["ref"]).union(*(k for _, k in cut))
         l["digits"] = digits(n for n, _ in cut)
+        l["exact"] = exact([n for n, _ in cut] + l["names"])  # "3-Tre" is a name, not number 3
     return lifts, pistes
 
 def groups(pistes):
@@ -199,13 +275,17 @@ def groups(pistes):
 
 # --- matching ---
 def match_lifts(recs, lifts):
-    """One record to one lift, by both stations, then name or number. Best pairs first."""
+    """{record id: [lifts]}. By both stations, then name or number, best pairs first; then by name and length."""
     at = Grid(500)
     for i, l in enumerate(lifts):
         for p in (l["line"][0], l["line"][-1]): at.add(p, i)
     pairs, by = [], {r["id"]: r for r in recs if r["kind"] == "lift"}
+    index = {l["id"]: i for i, l in enumerate(lifts)}
+    for rid, (ways, why) in HAND_LIFTS.items():
+        if rid not in by or any(w not in index for w in ways):
+            sys.exit(f"HAND_LIFTS {rid} ({why}): the record or one of ways {ways} is gone from the inputs; check it again")
     for r in recs:
-        if r["kind"] != "lift" or not r["at"]: continue
+        if r["kind"] != "lift" or not r["at"] or r["id"] in HAND_LIFTS: continue
         for i in at.near(r["at"], 700):
             l = lifts[i]
             a, b = l["line"][0], l["line"][-1]
@@ -224,14 +304,36 @@ def match_lifts(recs, lifts):
                     or (name == 2 and near <= 60 and abs(length(l["line"]) - r["len"]) < .25 * r["len"])
                     or (name and num and near <= 60))  # one station of the record is wrong
             if other and far > 60 and not num: sure = False
+            # Several times longer or shorter with no number in common: another lift, or a bus or train.
+            L = length(l["line"])
+            if r["len"] and not num and max(L, r["len"]) > 2.5 * min(L, r["len"]): sure = False
             if sure: pairs.append((far + near - 300 * name - 100 * num, r["id"], i, far))
-    got, used = {}, set()
+    got = {rid: [index[w] for w in ways] for rid, (ways, _) in HAND_LIFTS.items()}
+    used = {i for m in got.values() for i in m}
     for score, rid, i, far in sorted(pairs):
         if rid not in got and i not in used:
-            got[rid] = i; used.add(i)
+            got[rid] = [i]; used.add(i)
     # "Coston andata" and "Coston ritorno" are one lift: a second record on a taken one, if both stations fit.
     for score, rid, i, far in sorted(pairs):
-        if rid not in got and far <= 50 and name_score(by[rid]["forms"], lifts[i]["forms"]): got[rid] = i
+        if rid not in got and far <= 50 and name_score(by[rid]["forms"], lifts[i]["forms"]): got[rid] = [i]
+    # Records with poor or no stations: a free lift of the same length whose name and position or number agree.
+    def same(a, b): return name_score(a["forms"], b["forms"]) == 2
+    for r in by.values():
+        if r["id"] in got or not r["len"]: continue
+        fit = []
+        for i, l in enumerate(lifts):
+            name = name_score(r["forms"], l["forms"])
+            if i in used or not name or abs(length(l["line"]) - r["len"]) > .12 * r["len"]: continue
+            num = r["num"] & l["num"]
+            alone = name == 2 and sum(same(o, l) for o in by.values()) == 1 and sum(same(r, m) for m in lifts) == 1
+            ends = r["ends"] or ([r["at"]] if r["at"] else [])
+            if ends:
+                near = min(metres(p, q) for p in ends for q in (l["line"][0], l["line"][-1]))
+                ok = near <= 60 or (near <= 500 and (alone or num))
+            else:  # no position: the lift must at least be in the record's valley
+                ok = (alone or num) and any(o["v"] == r["v"] and o["at"] and metres(o["at"], l["line"][0]) < 3000 for o in by.values())
+            if ok: fit.append(i)
+        if len(fit) == 1: got[r["id"]] = fit; used.add(fit[0])
     return got
 
 def match_slopes(recs, pistes, grp):
@@ -267,10 +369,63 @@ def match_slopes(recs, pistes, grp):
             got[r["id"]] = g, i, d
     return got
 
+def match_names(recs, pistes, grp, got):
+    """{record id: [groups]}. Official positions of pistes are often rough or one dummy shared by many records, so
+    a run with exactly the official name is taken from further off. got is match_slopes' answer."""
+    slopes = [r for r in recs if r["kind"] == "slope"]
+    shared = collections.Counter(r["at"] for r in slopes)
+    placed = [r for r in slopes if r["at"] and shared[r["at"]] < 3]
+    at = Grid(1000)
+    for r in placed: at.add(r["at"], r["v"])
+    names = [set().union(*(pistes[i]["exact"] for i in m)) for m in grp]
+    nums = [set().union(*(pistes[i]["num"] for i in m)) for m in grp]
+    named = {g for rid, (g, _, _) in got.items() for r in slopes if r["id"] == rid and r["exact"] & names[g]}
+    found = {r["id"] for r in slopes if r["id"] in got and r["exact"] & names[got[r["id"]][0]]}
+    out = {rid: [g] for rid, (g, _, _) in got.items()}
+    for r in slopes:
+        hits = []
+        for g, m in enumerate(grp):
+            if not r["exact"] & names[g]: continue
+            num = r["num"] & nums[g]
+            if r["num"] and nums[g] and not num: continue
+            pts = [q for i in m for q in pistes[i]["pts"]]
+            far = min(metres(r["at"], q) for q in pts) if r in placed else None
+            if not (num or far is not None and far <= 100 or r["grade"] in {GRADE.get(pistes[i]["level"]) for i in m}):
+                continue
+            # Nowhere near, or nowhere at all: the run must be in the record's valley, and the name the only one.
+            if far is None or far > 1500:
+                if r["id"] in found: continue  # it has its run already, no reason to look further off
+                if sum(bool(r["exact"] & o["exact"]) and o["num"] == r["num"] for o in slopes) > 1: continue
+                if not any(v == r["v"] for q in pts[::10] for v in at.near(q, 1000)): continue
+            hits.append(g)
+        if not hits: continue
+        old = out.get(r["id"], [])
+        # A run not named for this record, with another number or exactly another record's name, was a neighbour.
+        if old and not r["exact"] & names[old[0]] and (old[0] in named or r["num"] and nums[old[0]]
+                                                       and not r["num"] & nums[old[0]]): old = []
+        out[r["id"]] = list(dict.fromkeys(old + hits))
+    return out
+
 def inside(p, ring):
     y, x = p
     return sum((a[0] > y) != (b[0] > y) and x < a[1] + (y - a[0]) / (b[0] - a[0]) * (b[1] - a[1])
                for a, b in zip(ring, ring[1:] + ring[:1])) % 2 == 1
+
+CROSS = re.compile("cross|snowpark|speedtrap", re.I)
+
+def agreeing(p, rs):
+    """The records a piste piece really carries: one that is named for it outranks one that only shares its number
+    or a copied position."""
+    rs = [r for r in rs if not CROSS.search(r["name"]) or any(map(CROSS.search, p["names"]))]
+    named = [r for r in rs if r["exact"] & p["exact"]]
+    if named:
+        # "Colz - Doninz" and "Doninz - Colz" are two records: the order counts when one of them has it.
+        named = [r for r in named if any(f[0] != "~" for f in r["exact"] & p["exact"])] or named
+        if any(r["num"] & p["num"] for r in named):
+            named = [r for r in named if not (r["num"] and p["num"] and not r["num"] & p["num"])]
+        return named
+    part = [r for r in rs if name_score(r["forms"], p["forms"])]
+    return part or rs
 
 def inherit(pistes, on):
     """Outlines and small pieces take the official id of the run they belong to, or a closed run would
@@ -304,6 +459,17 @@ def inherit(pistes, on):
                 on[p["id"]] = list({r["id"]: r for q in src for r in on[q["id"]]}.values())
                 number[p["id"]] = p["num"].union(*(number[q["id"]] for q in src))
                 changed = True
+        for i, p in enumerate(pistes):
+            # A short piece between matched pieces of one number, whatever it is called, is the same run.
+            if p["id"] in on or p["area"] or not p["num"] or length(p["line"]) > 150: continue
+            ends = [[pistes[j] for j in at.near(q, 30) if j != i and pistes[j]["id"] in on and pistes[j]["v"] == p["v"]
+                     and p["num"] & number[pistes[j]["id"]]] for q in (p["pts"][0], p["pts"][-1])]
+            ids = [{tuple(sorted(r["id"] for r in on[q["id"]])) for q in e} for e in ends]
+            if (ids[0] and ids[0] == ids[1] and len(ids[0]) == 1
+                    and (not p["names"] or any(name_score(r["forms"], p["forms"]) for r in on[ends[0][0]["id"]]))):
+                on[p["id"]] = on[ends[0][0]["id"]]
+                number[p["id"]] = p["num"]
+                changed = True
         for i, within in areas:
             p = pistes[i]
             if p["id"] in on or any(m >= 100 and pistes[k]["id"] not in on for k, (share, m) in within.items()): continue
@@ -320,14 +486,27 @@ def main(raw):
     grp = groups(pistes)
     lm, sm = match_lifts(recs, lifts), match_slopes(recs, pistes, grp)
     by_id = {(r["kind"], r["id"]): r for r in recs}
+    more = match_names(recs, pistes, grp, sm)
 
     matched = []  # (line, record)
-    for rid, i in lm.items():
-        matched.append((lifts[i], by_id["lift", rid]))
-    for rid, (g, seed, d) in sm.items():
-        matched += [(pistes[i], by_id["slope", rid]) for i in grp[g]]
+    for rid, m in lm.items():
+        matched += [(lifts[i], by_id["lift", rid]) for i in m]
+    for rid, groups_ in more.items():
+        matched += [(pistes[i], by_id["slope", rid]) for g in groups_ for i in grp[g]]
     on = collections.defaultdict(list)
     for line, r in matched: on[line["id"]].append(r)
+    def settle():
+        """Drops what a piece should not carry, then applies the hand table."""
+        for p in pistes:
+            if p["id"] in on: on[p["id"]] = agreeing(p, on[p["id"]])
+        for way, (ids, why) in HAND_PISTES.items():
+            on[way] = [by_id["slope", i] for i in ids]
+        for k in [k for k, v in on.items() if not v]: del on[k]
+    ways = {p["id"] for p in pistes}
+    for way, (ids, why) in HAND_PISTES.items():
+        if way not in ways or any(("slope", i) not in by_id for i in ids):
+            sys.exit(f"HAND_PISTES {way} ({why}): the way or one of records {ids} is gone from the inputs; check it again")
+    settle()
 
     # valley: from the matches, else from the nearest matched line, else from the nearest official point
     refs, sure = Grid(1000), Grid(200)
@@ -352,7 +531,9 @@ def main(raw):
         line["v"] = votes.most_common(1)[0][0] if votes else min(close, key=close.get)
     lost = {l["id"] for l in dropped}
     inherit([p for p in pistes if p["id"] not in lost], on)
+    settle()  # an outline collects from several lines
     for p in pistes:
+        p.pop("dss", None)
         if p["id"] in on: p["dss"] = sorted({r["id"] for r in on[p["id"]]})
 
     # names and numbers from the official record, only when all matched records agree
@@ -414,25 +595,34 @@ def main(raw):
     data = dict(bounds=[corner(x0, y1 + 1), corner(x1 + 1, y0)], valleys=valleys, lifts=L, pistes=P, places=places)
     root = Path(__file__).resolve().parent.parent
     (root / "app" / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    hand = {i for ids, _ in HAND_PISTES.values() for i in ids}
     used = {(("lift" if "kind" in l else "slope"), i) for l in L + P for i in l.get("dss", ())}
     (root / "test" / "official.json").write_text(json.dumps(
-        {f"{k}:{i}": [round(c, 5) for p in (by_id[k, i]["ends"] or [by_id[k, i]["at"]]) for c in p] for k, i in sorted(used)},
+        # empty: matched by hand, by exact name alone or without a position: no distance to test against
+        {f"{k}:{i}": [] if (i in HAND_LIFTS if k == "lift" else i in hand or i not in sm or i not in pistes[sm[i][1]].get("dss", ()) or sm[i][0] not in more[i]) else
+            [round(c, 5) for p in (by_id[k, i]["ends"] or [by_id[k, i]["at"]]) if p for c in p] for k, i in sorted(used)},
         separators=(",", ":")))
 
     # --- report ---
+    (root / "test" / "names.json").write_text(json.dumps(
+        {i: by_id["slope", i]["titles"] for i in sorted({i for p in P for i in p.get("dss", ())})},
+        ensure_ascii=False, separators=(",", ":")))
     with (raw / "matches.tsv").open("w") as f:
         for r in recs:
             key = r["kind"], r["id"]
             if key not in used: continue
             if r["kind"] == "lift":
-                l = lifts[lm[r["id"]]]
-                a, b = l["line"][0], l["line"][-1]
-                d = max(min(metres(p, a), metres(p, b)) for p in (r["ends"] or [r["at"]]))
+                rows = []
+                for l in (lifts[i] for i in lm[r["id"]]):
+                    a, b = l["line"][0], l["line"][-1]
+                    ends = r["ends"] or ([r["at"]] if r["at"] else [])
+                    rows.append((l, max((min(metres(p, a), metres(p, b)) for p in ends), default=-1)))
             else:
-                g, i, d = sm[r["id"]]
-                l = pistes[i]
-            f.write("\t".join(map(str, (r["kind"], r["id"], r["name"], r["ref"], r["grade"] or "", "->", "|".join(dict.fromkeys(l["names"])),
-                                        l["ref"] or "", l.get("level") or l.get("kind"), round(d), l["id"]))) + "\n")
+                rows = [(p, round(min(metres(r["at"], q) for q in p["pts"])) if r["at"] else -1)
+                        for p in pistes if r["id"] in p.get("dss", ())]
+            for l, d in rows:
+                f.write("\t".join(map(str, (r["kind"], r["id"], r["name"], r["ref"], r["grade"] or "", "->", "|".join(dict.fromkeys(l["names"])),
+                                            l["ref"] or "", l.get("level") or l.get("kind"), round(d), l["id"]))) + "\n")
     print("\nvalley                                   lifts        slopes       lines: lifts pistes places cells")
     for v in valleys:
         row = [v["name"].ljust(40)]

@@ -195,7 +195,7 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .sheet.all h2{font-size:24px;font-weight:700}
 .sheet.all header button{width:44px;height:44px;background:var(--fill);display:grid;place-items:center}
 .sheet.all .legs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(var(--sab) + 24px)}
-.leg>span{min-width:0;overflow-wrap:anywhere}
+.leg>span{min-width:0;overflow-wrap:anywhere;padding-bottom:6px}
 .leg.done{--c:var(--dots)}
 .leg.done :is(.n,.d){color:var(--slate)}
 .leg.done .tile.quiet{color:var(--slate)}
@@ -256,7 +256,8 @@ body.app{position:fixed;inset:0;height:auto;overflow:clip} /* clip, not hidden: 
 .ask p{margin:0 0 16px;font-weight:700}
 
 .opts{margin-top:4px}.opts .opt{min-height:52px}.opts .opt+.opt{box-shadow:inset 0 1px var(--line)}
-.seen{color:var(--slate);font-size:15px;padding-top:8px}
+.seen{color:var(--slate);font-size:15px;padding-top:8px;overflow-wrap:anywhere}
+.seen b{display:block;color:var(--ink)}
 /* at rest the longer sheet ends at the time of the status; the steps come with a pull */
 @media (max-width:759px){.sheet.tall:not(.full,.drag) .legs{visibility:hidden}}
 .stuck{padding:22px 16px max(30px,calc(var(--sab) + 8px))}

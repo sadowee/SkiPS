@@ -29,8 +29,10 @@ Area: zoom 12 tiles covering 46.25 to 46.85 N, 11.30 to 12.45 E.
 ```js
 export function readStatus(data, open, checked)
 // open: Map(official id "3_331" -> boolean), kinds kept apart ("lift:3_331", "slope:4_216113")
-// returns {closed: Set(our ids), valleys: Map(valley id -> {lifts: [open, total], pistes: [open, total]}), checked}
-// Ours is closed only when every official record matched to it is closed. Totals count official records.
+// returns {closed: Set(our ids), unknown: Set(our ids), valleys: Map(valley id -> {lifts: [open, total], pistes: [open, total]}), checked}
+// Of the matched records that are present and active: none, ours is unknown; all open or all closed, it is that.
+// If they disagree, a line or lift is unknown (the skier is told, it is never silently open) and an outline
+// (`area: true`) is closed. Totals count official records.
 export function createStatus(data)  // {value: result | null, load(): Promise<boolean>, onChange(fn)}
 ```
 `load()` asks for `fields=Id,IsOpen,Active&pagesize=2000` (8 KB), times out after 10 s, never throws, rejects implausible answers (fewer than 500 records), and keeps the last good answer in localStorage. The stored answer is `value` at start-up, whatever its age: the screens always say when it was checked. Sends nothing about the user.

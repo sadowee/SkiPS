@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildGraph, findRoute, firstClosed, pointsFor } from '../app/route.js'
+import { readStatus } from '../app/status.js'
 import { go, graph, lift } from './shared.mjs'
 
 // A tiny hill, in metres north and east: a lift up, a piste back down.
@@ -36,6 +37,23 @@ test('a closed way is no start piece, nor a bridge between open ones', () => {
   assert.equal(run(new Set([3])), null)
 })
 
+test('an outline shared by a closed and an open run is no way across: the route takes the open run', () => {
+  // The outline cuts straight down; the open run goes round, the closed one too.
+  const run = (id, dss, ...at) => ({ id, name: 'Run', level: 'easy', dss, line: at.map(([n, e]) => p(n, e, 1000 + n / 2)) })
+  const pistes = [
+    { ...run(1, ['3_1', '3_2'], [600, 0], [0, 0], [600, 0]), area: true, both: true },
+    run(2, ['3_1'], [600, 0], [400, 250], [200, 250], [0, 0]),
+    run(3, ['3_2'], [600, 0], [400, -200], [200, -200], [0, 0]),
+  ]
+  const { closed, unknown } = readStatus({ lifts: [], pistes }, new Map([['slope:3_1', true], ['slope:3_2', false]]), Date.now())
+  assert.deepEqual([[...closed], [...unknown]], [[1, 3], []])
+  const g = buildGraph({ lifts: [], pistes })
+  const ways = shut => findRoute(g, [{ node: g.ways[1].nodes[0], sec: 0 }], [{ node: g.ways[1].nodes.at(-1), sec: 0 }], { closed: shut })
+    .steps.flatMap(s => [...s.on.keys()])
+  assert.ok(ways(new Set()).includes(1))
+  assert.deepEqual(ways(closed), [2])
+})
+
 test('closing the Borest gondola sends nobody over it', () => {
   const a = lift('Col Pradat'), b = lift('Piz Sorega'), borest = lift('Borest').id
   const r = go(a, b, { closed: new Set([borest]) })
@@ -57,5 +75,5 @@ test('a step lists every way it covers, in the order travelled', () => {
   const bit = (id, from, to) => ({ id, name: 'Long', level: 'easy', line: [p(from, 0, 2000 - from), p(to, 0, 2000 - to)] })
   const g = buildGraph({ lifts: [], pistes: [bit(7, 200, 400), bit(8, 400, 440), bit(9, 0, 200)] })
   const r = findRoute(g, [{ node: g.ways[2].nodes[0], sec: 0 }], [{ node: g.ways[1].nodes.at(-1), sec: 0 }])
-  assert.deepEqual(r.steps.map(s => s.ids), [[9, 7, 8]])
+  assert.deepEqual(r.steps.map(s => [...s.on.keys()]), [[9, 7, 8]])
 })
