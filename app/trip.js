@@ -13,7 +13,7 @@ function ahead({ line, metres }, at) {
   return north || east ? (Math.atan2(east, north) * 180 / Math.PI + 360) % 360 : null
 }
 
-export function createTrip({ graph, route, to, avoidBlack = false }) {
+export function createTrip({ graph, route, to, avoidBlack = false, closed }) {
   let at = 0, miss = 0, state = 'on', pos = route.line[0].slice(0, 2)
 
   function report(now = state, rerouted = false) {
@@ -36,7 +36,7 @@ export function createTrip({ graph, route, to, avoidBlack = false }) {
         if (++miss < 3) return report()
         if (off) {
           const start = pointsFor(graph, { at: raw })
-          const fresh = start.length ? findRoute(graph, start, pointsFor(graph, to), { avoidBlack }) : null
+          const fresh = start.length ? findRoute(graph, start, pointsFor(graph, to), { avoidBlack, closed }) : null
           pos = raw
           if (!fresh) { state = start.length ? 'lost' : 'far'; return report() }
           trip.route = fresh; at = 0; miss = 0; state = 'on'

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { locate, metres, pointsFor } from '../app/route.js'
 import { createTrip } from '../app/trip.js'
-import { go, graph, lift, place } from './shared.mjs'
+import { go, graph, inValley, lift } from './shared.mjs'
 
 const start = (a = lift('Col Pradat'), b = lift('Piz Sorega')) => createTrip({ graph, route: go(a, b), to: b, avoidBlack: false })
 const fix = (pos, accuracy = 10) => ({ pos: [pos[0], pos[1]], accuracy, speed: 8, course: null })
@@ -90,9 +90,9 @@ test('really leaving the route computes a new one on the third reading', () => {
 
 test('far away and no way from here both recover by themselves', () => {
   for (const state of ['far', 'lost']) {
-    // Nothing leads to La Raisc, so a new route there cannot be found.
+    // Kronplatz is not linked to Alta Badia, so a new route there cannot be found.
     const r = go(lift('Col Pradat'), lift('Piz Sorega'))
-    const trip = createTrip({ graph, route: r, to: state === 'lost' ? place('La Raisc') : lift('Piz Sorega') })
+    const trip = createTrip({ graph, route: r, to: state === 'lost' ? inValley('lifts', '2')[0] : lift('Piz Sorega') })
     const where = state === 'far' ? [52.23, 21.01] : astray(r, 300), p = point(r.line, 300)
     trip.update(fix(p))
     trip.update(fix(where)); trip.update(fix(where))
@@ -109,4 +109,20 @@ test('already there, with no steps at all', () => {
   const b = lift('Boè'), trip = createTrip({ graph, route: go(b, b), to: b })
   const out = trip.update(fix(trip.route.line[0]))
   assert.deepEqual([out.state, out.left, out.stepLeft, out.step, out.next, out.bearing], ['arrived', { metres: 0, sec: 0 }, 0, null, null, null])
+})
+
+test('a new route also keeps off what is closed or black', () => {
+  const a = lift('Col Pradat'), b = lift('Piz Sorega'), r = go(a, b), p = point(r.line, 300), q = astray(r, 300)
+  const reroute = opts => {
+    const trip = createTrip({ graph, route: r, to: b, ...opts })
+    trip.update(fix(p))
+    trip.update(fix(q)); trip.update(fix(q))
+    return { out: trip.update(fix(q)), route: trip.route }
+  }
+  const free = reroute({}), used = free.route.steps.find(s => s.type === 'lift').id
+  const shut = reroute({ closed: new Set([used]) })
+  assert.ok(!shut.route.steps.some(s => s.id === used) || shut.out.state === 'lost')
+  assert.equal(reroute({ closed: new Set(graph.ways.map(w => w.id)) }).out.state, 'lost')
+  const black = reroute({ avoidBlack: true })
+  if (black.out.rerouted) assert.ok(!black.route.levels.has('advanced') && !black.route.levels.has('expert'))
 })

@@ -21,10 +21,11 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="app">
-<div id="map" role="region" aria-label="Ski map of Alta Badia"></div>
+<div id="map" role="region" aria-label="Ski map"></div>
 
 <div id="explore" class="screen">
   <h1 class="sr">SkiPS</h1>
+  <button id="valley" class="valley"><span><span class="n" id="valleyname">SkiPS</span> <span class="sub" id="valleyopen"></span></span><span class="sr">, choose a valley</span><svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></button>
   <p id="note" class="note" aria-live="polite"></p>
   <div class="stack tools">
     <button id="theme"><svg class="i" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
@@ -39,6 +40,23 @@
       <button data-kind="hut"><span class="tile hut"><svg class="i" aria-hidden="true"><use href="icons.svg#hut"/></svg></span>Huts</button>
     </div>
   </div>
+</div>
+
+<div id="valleys" class="screen" inert>
+  <div class="board">
+    <header><button id="valleysback" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg></button><h1>Valleys</h1></header>
+    <p class="when" id="when"></p>
+    <p class="fail" id="fail" role="alert"></p>
+    <p class="sr" id="saidsave" role="status"></p>
+    <div class="line heads" id="boardhead" aria-hidden="true"><span>Valley</span><span>Lifts</span><span>Pistes</span><span>Save</span></div>
+    <div id="boardlist" class="boardlist"></div>
+  </div>
+  <dialog id="remove" class="ask" aria-labelledby="removetext">
+    <form method="dialog">
+      <p id="removetext"></p>
+      <div class="pair"><button class="go" value="remove">Remove</button><button class="stop" value="keep" autofocus>Keep</button></div>
+    </form>
+  </dialog>
 </div>
 
 <div id="search" class="screen" inert>
@@ -74,9 +92,21 @@
       <ol id="chain" class="chain" aria-label="Signs to follow"></ol>
       <div id="climb"></div>
       <button id="start" class="go">Start</button>
-      <label class="opt" id="avoidrow"><span class="sign advanced"></span>Avoid black runs<input id="avoid" class="switch" type="checkbox" role="switch"></label>
+      <div class="opts">
+        <label class="opt"><span class="sign advanced"></span>Avoid black runs<input id="avoid" class="switch" type="checkbox" role="switch"></label>
+        <label class="opt" id="closedrow" hidden><span class="sign easy shut"></span>Avoid what is closed<input id="avoidclosed" class="switch" type="checkbox" role="switch" checked></label>
+        <p class="seen" id="seen" hidden></p>
+      </div>
       <ol id="legs" class="legs"></ol>
     </div>
+  </section>
+  <section id="stuck" class="dock stuck" aria-label="Route" hidden>
+    <div role="status">
+      <div class="why"><span id="shutmark"></span><h1 id="shutname"></h1></div>
+      <p class="t" id="shutwhy"></p>
+    </div>
+    <button id="elsewhere" class="go">Go somewhere else</button>
+    <button id="anyway" class="stop">Show the way anyway</button>
   </section>
 </div>
 

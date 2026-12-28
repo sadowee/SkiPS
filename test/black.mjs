@@ -1,10 +1,10 @@
 // Every pair of lifts, split into four files so they run side by side.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { data, go } from './shared.mjs'
+import { go, inValley } from './shared.mjs'
 
 export const part = n => test(`avoiding black runs holds for every lift pair, part ${n + 1} of 4`, () => {
-  const ls = data.lifts.filter(l => l.name)
+  const ls = inValley('lifts').filter(l => l.name)
   let black = 0
   ls.forEach((a, i) => {
     if (i % 4 !== n) return
