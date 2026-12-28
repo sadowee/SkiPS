@@ -5,6 +5,8 @@
 <title>SkiPS</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,6 +37,7 @@
     <button id="theme"><svg class="i" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
     <button id="tilt" aria-label="Show the map in 3D" aria-pressed="false">3D</button>
     <button id="mine" aria-label="Go to my position"><svg class="i" aria-hidden="true"><use href="icons.svg#you"/></svg></button>
+    <button class="party-open" aria-label="Group" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#people"/></svg></button>
   </div>
   <div id="dock" class="dock">
     <button id="where" class="go where"><svg class="i" aria-hidden="true"><use href="icons.svg#search"/></svg>Where to?</button>
@@ -131,6 +134,7 @@
   <div id="follow" class="stack follow">
     <button id="allsteps" aria-label="All steps"><svg class="i" aria-hidden="true"><use href="icons.svg#list"/></svg></button>
     <button id="again" aria-label="Follow my position"><svg class="i" aria-hidden="true"><use href="icons.svg#compass"/></svg></button>
+    <button class="party-open" aria-label="Group" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#people"/></svg></button>
   </div>
   <section id="dash" class="dock live">
     <div id="progress"></div>
@@ -157,6 +161,53 @@
     <header><h2>All steps</h2><button id="closesteps" aria-label="Close"><svg class="i" aria-hidden="true"><use href="icons.svg#close"/></svg></button></header>
     <ol id="navlegs" class="legs"></ol>
   </section>
+</div>
+
+<div id="group" class="screen" inert>
+  <div class="party">
+    <header><button id="groupback" aria-label="Back"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg></button><h1>Group</h1></header>
+    <div class="within">
+      <p class="note-line" id="away" role="status"></p>
+      <form id="joinform" novalidate>
+        <p id="intro">See your family on the map, live. No sign-in: whoever has the code is in the group.</p>
+        <div id="athome" class="card" hidden>
+          <p>Have SkiPS on your Home Screen? Open it there and enter this code.</p>
+          <p class="code" id="homecode"></p>
+          <button type="button" class="stop" id="copycode">Copy code</button>
+        </div>
+        <label class="text" id="codefield" hidden><span>Code or invite link</span><input id="code" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></label>
+        <label class="text"><span>Your name</span><input id="yourname" type="text" maxlength="20" autocomplete="off" enterkeyhint="done"></label>
+        <p class="small" id="consent">The group sees your location while SkiPS is open. You can turn this off.</p>
+        <p class="small" id="known" hidden>Only join if you know who sent this.</p>
+        <p class="fail" id="joinfail" role="alert"></p>
+        <button class="go" id="join">Create a group</button>
+        <button type="button" class="stop" id="other">Join with a code</button>
+      </form>
+      <div id="mygroup" hidden>
+        <div id="invited" class="card" hidden>
+          <p>That invite is for another group. Leave this one to join it.</p>
+        </div>
+        <label class="opt">Share my location<input id="share" class="switch" type="checkbox" role="switch"></label>
+        <p class="small">Others see you while SkiPS is open on your screen. With the phone locked they see your last position and its time.</p>
+        <p class="note-line" id="unseen" role="status"></p>
+        <ul id="people" class="people"></ul>
+        <p class="small" id="alone"></p>
+        <div class="card">
+          <p class="small">Group code</p>
+          <p class="code" id="groupcode"></p>
+          <button class="go" id="invite">Invite</button>
+          <p class="small" id="copied" role="status"></p>
+        </div>
+        <button id="leave" class="leave">Leave group</button>
+      </div>
+    </div>
+  </div>
+  <dialog id="leaveask" class="ask" aria-labelledby="leavetext">
+    <form method="dialog">
+      <p id="leavetext">Leave this group? Your position is removed for everyone.</p>
+      <div class="pair"><button class="go" value="leave">Leave</button><button class="stop" value="stay" autofocus>Stay</button></div>
+    </form>
+  </dialog>
 </div>
 
 <script type="module" src="app.js"></script>

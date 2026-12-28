@@ -4,10 +4,20 @@ import { createSheet } from './sheet.js'
 import { chooseHeading, createPosition, playRoute } from './position.js'
 import { createTrip } from './trip.js'
 import { createStatus, unknownNote } from './status.js'
+import { ago, cleanName, createGroup, formatCode, parseCode, newCode, serverFor } from './group.js'
 import { CLS, LEVEL, LIFT, PLACE, buildIndex, cap, liftKind, pisteKey, search as find, title, valleyName, plain } from './search.js'
 
 const $ = id => document.getElementById(id)
 const ME = { name: 'My location', me: true }
+
+// An invite link's code is read and taken out of the address bar at once, before anything else can see it.
+function takeInvite() {
+  const found = /^#join=(.*)/.exec(location.hash)
+  if (!found) return null
+  history.replaceState(history.state, '', location.pathname + location.search)
+  return parseCode(found[1]) ?? ''
+}
+let invite = takeInvite()
 
 const data = await (await fetch('data.json')).json()
 // The graph and the search list take a while on a phone: built after the first paint, or at first need.
@@ -157,14 +167,16 @@ function render() {
   let { s } = st
   if ((s === 'nav' || s === 'steps') && !nav) s = to ? 'route' : 'explore'
   if (s === 'route' && !to) s = 'explore'
+  if (s === 'group' && !family) s = 'explore'
   if (s !== st.s) history.replaceState({ ...st, s }, '')
-  const leaving = nav && s !== 'nav' && s !== 'steps'
+  const leaving = nav && s !== 'nav' && s !== 'steps' && s !== 'group'
   const was = shown
   shown = s
   // Start, End and Back from the preview hand over: see [data-handover] in style.css.
   if (was !== s) handOver((was === 'route' || was === 'nav') && (s === 'route' || s === 'nav' || s === 'explore'))
-  for (const id of ['explore', 'valleys', 'search', 'route', 'nav', 'steps']) $(id).inert = id !== s
+  for (const id of ['explore', 'valleys', 'search', 'route', 'nav', 'steps', 'group']) $(id).inert = id !== s
   if (s !== 'valleys') $('remove').close()
+  if (s !== 'group') { $('leaveask').close(); $('group').contains(document.activeElement) && document.activeElement.blur() }
   if (s !== 'search') $('q').blur()
   // The map takes its new padding first: setting it later would cut short the camera moves below.
   if (was === 'route' && s !== 'route') sheet.hide()
@@ -178,6 +190,7 @@ function render() {
   }
   if (s === 'valleys' && was !== 'valleys') { $('fail').textContent = ''; board(); $('valleysback').focus() }
   if (s === 'search' && was !== 'search') openSearch()
+  if (s === 'group' && was !== 'group') { asking = 'new'; $('copied').textContent = $('joinfail').textContent = ''; party(); $('groupback').focus({ focusVisible: false }) }
   if (s === 'route' && was !== 'route') {
     if (from.me && !me) position.start()
     plan()
@@ -213,9 +226,9 @@ function padding(refit) {
     setPadding({ top: wide ? 0 : headerBottom(), bottom: wide ? 0 : under, left }, refit)
   }
   if (shown === 'nav') {
-    const card = $('next').offsetHeight
-    // Below the Then tab that hangs from the card.
-    $('nav').style.setProperty('--below', `${card + ($('then').hidden ? 0 : 46) + 8}px`)
+    const card = $('next').offsetTop + $('next').offsetHeight
+    $('nav').style.setProperty('--below', `${card + 8}px`)
+    $('nav').style.setProperty('--dash', `${$('dash').offsetHeight}px`)
     if (nav.done) setPadding({ top: 0, bottom: wide ? 0 : $('arrived').offsetHeight, left })
     else setPadding({ top: wide ? 0 : card, bottom: wide ? 0 : $('dash').offsetHeight, left })
   }
@@ -534,6 +547,7 @@ $('chain').onscroll = fade
 // ---------- position ----------
 position.onFix(fix => {
   me = fix; gpsError = null
+  family?.fix(fix)
   rider.add(fix)
   $('mine').classList.add('on')
   if (!load('skips-picked', false)) { const v = valleyAt(fix.pos); if (v && v !== valley) setValley(v) }
@@ -554,6 +568,8 @@ position.onHeading(h => {
 })
 position.onError(error => {
   gpsError = error
+  if (error === 'denied') family?.lost()
+  if (shown === 'group') party()
   if (error === 'denied') { me = null; $('mine').classList.remove('on'); map.setMe(null) }
   if (nav) {
     if (!nav.preview) { nav.problem = error === 'denied' ? 'Location access is off.' : 'No GPS signal.'; alerts() }
@@ -596,6 +612,7 @@ function start() {
   map.setMe(null)
   map.showRoute(route, { fit: false })
   map.startNav()
+  $('recentre').hidden = true // no leaving animation for one left over from the last trip
   following(true)
   redraw()
   if (preview) { nav.player = playRoute(route, feed); paused() }
@@ -761,13 +778,22 @@ function endNav() {
   map.stopNav()
   // Stops the compass; the position watch starts again if it was in use.
   position.stop(); compass = null
-  if (me) position.start()
+  if (me || family?.group?.sharing) position.start()
   map.setMe(me && { pos: me.pos, heading: me.course, accuracy: me.accuracy })
 }
 
 function following(on) {
   nav.panned = !on
-  $('recentre').hidden = on
+  const b = $('recentre')
+  for (const a of b.getAnimations({ subtree: true })) a.cancel()
+  if (!on || b.hidden) { b.hidden = on; return }
+  // Tapped: it presses in, the icon shoots up and the pill leaves towards the skier. A new drag cancels all of it.
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches, timing = { duration: still ? 150 : 280, fill: 'forwards' }
+  const r = b.getBoundingClientRect(), x = (innerWidth / 2 - r.x - r.width / 2) * .5, y = (innerHeight - $('dash').offsetHeight - 110 - r.y - r.height / 2) * .5
+  const press = { transform: 'scale(.92)', opacity: 1 }
+  if (!still) b.querySelector('.i').animate([{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .2, easing: 'ease-out' }, { transform: 'translateY(-32px)', opacity: 1, offset: .65 }, { transform: 'translateY(-44px)', opacity: 0 }], timing)
+  b.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1, easing: 'ease-out' }, { ...press, offset: .25, easing: 'ease-in' }, { transform: `translate(${x}px,${y}px) scale(.5)`, opacity: 0 }], timing)
+    .finished.then(() => { b.hidden = true; for (const a of b.getAnimations({ subtree: true })) a.cancel() }, () => {})
 }
 
 function paused() {
@@ -837,7 +863,11 @@ $('wherenext').onclick = () => {
 }
 document.addEventListener('visibilitychange', () => { if (nav) awake() })
 let pending = null
-addEventListener('popstate', () => { const next = pending; pending = null; (next ?? render)() })
+addEventListener('popstate', () => {
+  // A link to this same page also comes here: it is not a step back, and hashchange deals with it.
+  if (location.hash.startsWith('#join=')) return
+  const next = pending; pending = null; (next ?? render)()
+})
 addEventListener('resize', () => { padding(); sheet.update(false); fade() })
 // Buttons over the map sit above the bottom panel, whatever its height.
 for (const id of ['dock', 'dash']) new ResizeObserver(() => { if ($(id).offsetHeight) document.body.style.setProperty(`--${id}`, `${$(id).offsetHeight}px`) }).observe($(id))
@@ -960,6 +990,180 @@ $('remove').onclose = async () => {
   }
 }
 
+// ---------- the group: family on the map ----------
+const stored = () => { try { return localStorage.getItem('skips-server') } catch { return null } }
+const server = serverFor(location.hostname, stored())
+// An iPhone's browser and its Home Screen app do not share storage, so an invite opened here may be wanted there.
+const iphoneBrowser = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches
+// What the form is for: a new group, a typed code, or the code of an invite link.
+let asking = 'new', busy = false
+const family = server ? createGroup({
+  server,
+  onChange: () => party(),
+  refresh: () => { if (gpsError !== 'denied') { position.start(); position.refresh() } },
+}) : null
+
+let spots
+function nearby(pos) {
+  spots ??= [...data.places.filter(p => p.name), ...data.lifts.filter(l => l.name).flatMap(l => [l.line[0], l.line.at(-1)].map(at => ({ name: liftName(l), at })))]
+  let best, d = 300
+  for (const s of spots) { const m = metres(pos, s.at); if (m < d) { d = m; best = s } }
+  return best?.name
+}
+const initial = name => [...name][0].toUpperCase()
+
+const people = new Map()
+function personRow(id) {
+  const mark = el('span', 'mono'), name = el('span', 'who'), sub = el('span', 'sub'), find = el('button', 'find', mark, el('span', 't', name, sub)), route = el('button', 'there', 'Go there')
+  mark.setAttribute('aria-hidden', 'true')
+  const member = () => family.members.find(m => m.id === id)
+  // The map is what was asked for: leave the group screen, and the preview under it, but never the navigation.
+  find.onclick = () => {
+    const m = member()
+    if (!m) return
+    pending = () => {
+      render()
+      if (nav) { following(false); map.follow(false) }
+      map.flyTo(m.pos)
+    }
+    history.go(nav ? -1 : -state().d)
+  }
+  route.onclick = () => {
+    const m = member()
+    if (!m) return
+    pending = () => { from = ME; to = { name: m.name, at: m.pos }; anyway = false; go('route') }
+    history.go(-state().d)
+  }
+  return Object.assign(el('li', '', find, route), { mark, who: name, sub, route })
+}
+
+function party() {
+  if (!family) return
+  const g = family.group, online = navigator.onLine, now = family.now()
+  for (const b of document.querySelectorAll('.party-open')) {
+    b.classList.toggle('on', Boolean(g?.sharing))
+    b.setAttribute('aria-label', g?.sharing ? 'Group, sharing your location' : 'Group')
+  }
+  map.setMembers(family.members.filter(m => now - m.at < 12 * 3600e3).map(m => ({ id: m.id, pos: m.pos, name: m.name, letter: initial(m.name), faded: now - m.at > 120e3 })))
+  if (shown !== 'group') return
+  set($('away'), !online ? g ? 'No internet. Showing the last known positions.' : 'No internet. Connect to create or join a group.'
+    : g && family.broken ? 'Can’t reach the group right now. Trying again.' : '')
+  $('joinform').hidden = Boolean(g)
+  $('mygroup').hidden = !g
+  if (!g) {
+    const link = asking === 'link'
+    $('intro').hidden = link
+    $('athome').hidden = !(link && iphoneBrowser)
+    if (link) set($('homecode'), formatCode(invite))
+    $('codefield').hidden = asking !== 'code'
+    $('known').hidden = !link
+    set($('join'), busy ? 'One moment…' : link ? iphoneBrowser ? 'Join here' : 'Join' : asking === 'code' ? 'Join' : 'Create a group')
+    set($('other'), asking === 'new' ? 'Join with a code' : 'Create a new group instead')
+    $('join').disabled = busy || !online
+    $('other').disabled = busy
+    return
+  }
+  $('share').checked = g.sharing
+  set($('unseen'), !g.sharing ? 'The group can’t see you.' : gpsError === 'denied' ? 'Location access is off, so the group can’t see you.' : '')
+  set($('groupcode'), formatCode(g.code))
+  $('invite').disabled = !online
+  $('invited').hidden = !(invite && invite !== g.code)
+  set($('alone'), family.members.length ? '' : 'No one else is sharing yet. If someone should be here, check that they have this code.')
+  for (const [id, row] of people) if (!family.members.some(m => m.id === id)) { row.remove(); people.delete(id) }
+  family.members.forEach((m, i) => {
+    let row = people.get(m.id)
+    if (!row) people.set(m.id, row = personRow(m.id))
+    set(row.mark, initial(m.name))
+    set(row.who, m.name)
+    const place = nearby(m.pos)
+    set(row.sub, [ago(now - m.at), me && dist(metres(me.pos, m.pos)), place && `near ${place}`].filter(Boolean).join(' · '))
+    row.route.setAttribute('aria-label', `Go to ${m.name}`)
+    // Moved only when the order changes, so a finger or the keyboard keeps its place.
+    if ($('people').children[i] !== row) $('people').insertBefore(row, $('people').children[i] ?? null)
+  })
+}
+
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); done('Copied.') } catch { done('Copying didn’t work. Read the code out instead.') }
+}
+
+function showInvite() {
+  if (invite === null || !family) return
+  if (shown !== 'group') go('group')
+  if (!family.group) asking = invite ? 'link' : 'code'
+  if (invite === '') set($('joinfail'), 'That invite link is not complete. Ask for the code.')
+  party()
+}
+
+if (family) {
+  for (const b of document.querySelectorAll('.party-open')) { b.hidden = false; b.onclick = () => go('group') }
+  $('groupback').onclick = () => history.back()
+  $('other').onclick = () => { asking = asking === 'new' ? 'code' : 'new'; invite = null; $('joinfail').textContent = ''; party() }
+  $('copycode').onclick = () => copy(formatCode(invite), t => set($('copycode'), t === 'Copied.' ? t : 'Copy didn’t work'))
+  $('joinform').onsubmit = async e => {
+    e.preventDefault()
+    if (busy || !navigator.onLine || family.group) return
+    const name = cleanName($('yourname').value)
+    const code = asking === 'new' ? newCode() : asking === 'link' ? invite : parseCode($('code').value)
+    const fail = !code ? 'That code doesn’t look right. It has 12 letters and numbers.' : !name ? 'Type your name first.' : ''
+    set($('joinfail'), fail)
+    if (fail) return (code ? $('yourname') : $('code')).focus()
+    busy = true; party()
+    document.activeElement?.blur()
+    try {
+      // The tap that joins is the consent to share: it says so right above the button.
+      await family.join(code, name)
+      invite = null; asking = 'new'; $('code').value = ''
+      if (gpsError === 'denied') gpsError = null
+      position.start()
+      position.refresh()
+    } catch {
+      set($('joinfail'), 'That didn’t work. Try again.')
+    }
+    busy = false; party()
+  }
+  $('share').onchange = () => {
+    family.share($('share').checked)
+    if (!$('share').checked) return
+    if (gpsError === 'denied') gpsError = null
+    position.start()
+    position.refresh()
+  }
+  $('invite').onclick = async () => {
+    const code = formatCode(family.group.code), url = `${location.origin}${location.pathname}#join=${code}`, text = `Join my SkiPS group. Code: ${code}`
+    set($('copied'), '')
+    try {
+      if (navigator.share) return await navigator.share({ title: 'SkiPS', text, url })
+    } catch (e) {
+      if (e.name === 'AbortError') return
+    }
+    copy(`${text}\n${url}`, t => set($('copied'), t))
+  }
+  $('leave').onclick = () => {
+    set($('leavetext'), `Leave this group? Your position is removed for everyone${navigator.onLine ? '' : ' once you’re back online'}.`)
+    $('leaveask').returnValue = ''
+    $('leaveask').showModal()
+  }
+  $('leaveask').onclose = () => {
+    if ($('leaveask').returnValue !== 'leave') return
+    family.leave()
+    asking = invite ? 'link' : 'new'
+    party()
+  }
+  setInterval(party, 10000)
+  if (family.group?.sharing) position.start()
+  // An invite opened while the app is already up.
+  addEventListener('hashchange', () => {
+    const next = takeInvite()
+    if (next === null) return
+    invite = next
+    // The link made a history entry of its own: step off it, then show the invite over whatever was open.
+    pending = () => { render(); showInvite() }
+    history.back()
+  })
+}
+
 // ---------- status ----------
 let due = 0, loading = false
 async function refresh(now = false) {
@@ -994,6 +1198,8 @@ refresh()
 
 history.replaceState({ s: 'explore', d: 0 }, '')
 render()
+party()
+showInvite()
 
 if ('serviceWorker' in navigator && (!['localhost', '127.0.0.1'].includes(location.hostname) || new URLSearchParams(location.search).has('sw')))
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline use is unavailable:', e))
@@ -1013,6 +1219,8 @@ try {
   // Whatever was chosen while the map was loading.
   padding()
   showStatus()
+  map.onMember(() => { if (['explore', 'route', 'nav'].includes(shown)) go('group') })
+  party()
   if (nav) { map.showRoute(route, { fit: false }); map.startNav(); if (nav.t) steer() }
   else {
     if (me) map.setMe({ pos: me.pos, heading: me.course, accuracy: me.accuracy })

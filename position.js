@@ -86,6 +86,10 @@ export function createPosition() {
         return true
       } catch { return false }
     },
+    /** A fix now, for a phone that lies still and so reports nothing new. */
+    refresh() {
+      if (watch !== null) navigator.geolocation.getCurrentPosition(fix, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 })
+    },
     stop() {
       endWatch()
       if (heard) window.removeEventListener(heard, orient)
