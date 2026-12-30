@@ -61,14 +61,12 @@ It is a web app, so there is no app store.
 Every lift and piste is a one-way or two-way path on a big net, with the time it takes to ride or ski it. SkiPS looks for the quickest way through that net on the phone itself, not on a server.
 
 ```mermaid
-flowchart LR
-  A["Your GPS position"] --> C{"Quickest way<br/>over lifts and pistes"}
-  B["Where you want to go"] --> C
-  D["What is closed today"] --> C
-  E["Avoid black runs"] --> C
+flowchart TB
+  A["Where you are and<br/>where you want to go"] --> C["Quickest way over<br/>lifts and pistes"]
+  B["What is closed today,<br/>and no black runs if you like"] --> C
   C --> F["Route on the map"]
-  F --> G["Live view<br/>with the arrow"]
-  G -- "you went another way" --> C
+  F --> G["Live view with the arrow"]
+  G -- "you went<br/>another way" --> C
 ```
 
 ### Finding Mom
